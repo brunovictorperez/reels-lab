@@ -212,7 +212,12 @@
               </div>
 
               <div class="portal-search-bar mt-12">
-                <input type="search" id="radarXFilterInput" class="input flex-1" placeholder="Filtrar assunto, palavra ou #hashtag nos últimos 3 dias..." />
+                <input type="search" id="radarXFilterInput" class="input flex-1" placeholder="Filtrar trends ou pesquisar qualquer assunto no X (ex: tecnologia, mercado, #hashtag)..." />
+                <div class="inline-controls">
+                  <button type="button" id="radarXSearchBtn" class="btn btn-primary btn-sm">🔍 Pesquisar no X</button>
+                  <a id="radarXOpenLiveLink" class="btn btn-secondary btn-xs hidden" href="#" target="_blank" rel="noopener noreferrer">↗ Ver ao vivo no X</a>
+                  <button type="button" id="radarXClearSearchBtn" class="btn btn-secondary btn-xs hidden" title="Voltar aos Trending Topics">✕ Limpar</button>
+                </div>
               </div>
 
               <div id="radarXDayTabs" class="portal-tabs mt-12"></div>
@@ -1156,6 +1161,28 @@
                 </div>
               </div>
             </form>
+
+            <!-- DOCUMENTOS DE MARCA / PRIMAL BRANDING (PDF, TXT, MD) -->
+            <div class="card mt-16">
+              <div class="label-between mb-8">
+                <div>
+                  <h3>📚 Documentos de Marca &amp; Primal Branding (PDF, TXT, MD)</h3>
+                  <p class="muted-sm">Suba manuais da sua marca (ex.: <strong>Primal Branding</strong>, posicionamento ou guia editorial). O app extrai o conteúdo e cria uma diretriz compacta usada em todos os roteiros, Radar (sua bolha) e salva na pasta <code>_documentos/</code> do perfil no Google Drive.</p>
+                </div>
+                <div class="inline-controls">
+                  <input type="file" id="c_docUploadInput" accept=".pdf,.txt,.md,.markdown" multiple class="hidden" />
+                  <button type="button" id="c_docUploadBtn" class="btn btn-secondary btn-sm">📎 Anexar PDF / TXT / MD</button>
+                  <button type="button" id="c_synthesizeDocsBtn" class="btn btn-gradient btn-sm">✨ Sintetizar Diretriz</button>
+                </div>
+              </div>
+
+              <div id="c_docsList" class="docs-list mt-12"></div>
+
+              <div class="form-group mt-12" style="margin-bottom:0;">
+                <label for="c_brandBriefing">Diretriz Estratégica da Marca (enviada automaticamente em todas as gerações)</label>
+                <textarea id="c_brandBriefing" class="input" rows="6" placeholder="Após anexar seu PDF/TXT ou escrever livremente aqui, a síntese do seu Primal Branding (crenças, inimigos comuns, rituais, vocabulário e palavras-chave da bolha) direcionará a IA e o Radar..."></textarea>
+              </div>
+            </div>
           </div>
 
           <!-- SUBTAB 3: PLANEJADOR SEMANAL + CHECKLIST ENGAJAMENTO + GUIA DESTRAVA -->

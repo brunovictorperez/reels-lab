@@ -53,6 +53,8 @@ export function createDefaultState() {
         manychatKeyword: '',
         brandColor: '#5E5CE6',
         visualStyle: '',
+        referenceDocs: [],
+        brandBriefing: '',
         driveWebhookUrl: '',
         driveOnlyActive: true,
         driveLastSync: null,
@@ -145,7 +147,12 @@ function mergeDefaults(loaded) {
     ...def,
     ...loaded,
     settings: mergedSettings,
-    creators: creators.map((c) => ({ ...c, driveOnlyActive: c.driveOnlyActive !== false })),
+    creators: creators.map((c) => ({
+      ...c,
+      referenceDocs: Array.isArray(c.referenceDocs) ? c.referenceDocs : [],
+      brandBriefing: typeof c.brandBriefing === 'string' ? c.brandBriefing : '',
+      driveOnlyActive: c.driveOnlyActive !== false
+    })),
     series: Array.isArray(loaded.series) ? loaded.series : def.series,
     episodes: Array.isArray(loaded.episodes) ? loaded.episodes : def.episodes,
     schedule: loaded.schedule || def.schedule,

@@ -48,7 +48,10 @@ import {
   generateEngagementPack,
   repurposeLongContent,
   auditInstagramProfile,
-  auditInstagramInsights
+  auditInstagramInsights,
+  searchXTopicTrends,
+  extractTextFromUploadedFile,
+  synthesizeBrandBriefing
 } from './gemini.js';
 import {
   HOOK_FORMULAS,
@@ -90,6 +93,7 @@ let driveProfilesCache = [];
 let activeRadarPortalMode = 'google';
 let activeXDayFilter = 'all';
 let xTrendsCache = { items: [], days: [], fetchedFrom: '', fetchedAt: '' };
+let xSearchResults = null;
 const selectedXTrendIds = new Set();
 
 // Carousel 4:5 builder state
@@ -1207,6 +1211,9 @@ function loadCreatorIntoForm() {
   document.getElementById('c_product').value = c.product || '';
   document.getElementById('c_objections').value = c.objections || '';
   document.getElementById('c_manychatKeyword').value = c.manychatKeyword || '';
+  const briefingEl = document.getElementById('c_brandBriefing');
+  if (briefingEl) briefingEl.value = c.brandBriefing || '';
+  renderCreatorDocsList();
 }
 
 function wireCreatorTab() {
@@ -1278,6 +1285,8 @@ function wireCreatorTab() {
       manychatKeyword: 'QUERO',
       brandColor: '#8B5CF6',
       visualStyle: 'Minimalista editorial estilo Apple, luz natural limpa',
+      referenceDocs: [],
+      brandBriefing: '',
       driveWebhookUrl: '',
       driveOnlyActive: true,
       driveLastSync: null,
@@ -1327,6 +1336,129 @@ function wireCreatorTab() {
     const profId = document.getElementById('importProfessionSelect').value;
     await importProfessionForActiveCreator(profId);
   });
+
+  // Upload de Documentos de Marca (PDF, TXT, MD) + Síntese Primal Branding
+  const docUploadInput = document.getElementById('c_docUploadInput');
+  document.getElementById('c_docUploadBtn')?.addEventListener('click', () => {
+    docUploadInput?.click();
+  });
+
+  docUploadInput?.addEventListener('change', async (e) => {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    const uploadBtn = document.getElementById('c_docUploadBtn');
+    const creator = syncFormToActiveCreator();
+    creator.referenceDocs = Array.isArray(creator.referenceDocs) ? creator.referenceDocs : [];
+
+    try {
+      await runWithStatusTicker(uploadBtn, 'Lendo arquivo...', async (onStatus) => {
+        for (const file of files) {
+          const docData = await extractTextFromUploadedFile(file, {
+            apiKey: state.settings.geminiKey,
+            modelName: state.settings.geminiModel,
+            autoRoute: state.settings.autoRouteModel !== false,
+            onStatus
+          });
+          const entry = {
+            id: uid('doc'),
+            ...docData,
+            addedAt: new Date().toISOString()
+          };
+          const existingIdx = creator.referenceDocs.findIndex((d) => d.name === docData.name);
+          if (existingIdx >= 0) creator.referenceDocs[existingIdx] = entry;
+          else creator.referenceDocs.push(entry);
+        }
+
+        if (!creator.brandBriefing && state.settings.geminiKey) {
+          onStatus?.('Sintetizando diretriz da marca...');
+          const syn = await synthesizeBrandBriefing({
+            creator,
+            docs: creator.referenceDocs,
+            apiKey: state.settings.geminiKey,
+            modelName: state.settings.geminiModel,
+            autoRoute: state.settings.autoRouteModel !== false,
+            onStatus
+          });
+          creator.brandBriefing = syn.briefing || '';
+          const briefingEl = document.getElementById('c_brandBriefing');
+          if (briefingEl) briefingEl.value = creator.brandBriefing;
+        }
+      });
+
+      await persist();
+      renderCreatorDocsList();
+      showToast(`${files.length} documento(s) anexado(s) ao perfil "${creator.name}"! Salve ou sincronize com o Drive.`, 'ok');
+    } catch (err) {
+      showToast(err.message, 'err');
+    } finally {
+      docUploadInput.value = '';
+    }
+  });
+
+  document.getElementById('c_synthesizeDocsBtn')?.addEventListener('click', async () => {
+    const btn = document.getElementById('c_synthesizeDocsBtn');
+    const creator = syncFormToActiveCreator();
+    try {
+      const syn = await runWithStatusTicker(btn, 'Sintetizando diretriz...', (onStatus) =>
+        synthesizeBrandBriefing({
+          creator,
+          docs: creator.referenceDocs || [],
+          apiKey: state.settings.geminiKey,
+          modelName: state.settings.geminiModel,
+          autoRoute: state.settings.autoRouteModel !== false,
+          onStatus
+        })
+      );
+      creator.brandBriefing = syn.briefing || '';
+      const briefingEl = document.getElementById('c_brandBriefing');
+      if (briefingEl) briefingEl.value = creator.brandBriefing;
+      await persist();
+      showToast(`Diretriz estratégica atualizada (${syn.generatedBy})!`, 'ok');
+    } catch (err) {
+      showToast(err.message, 'err');
+    }
+  });
+}
+
+function renderCreatorDocsList() {
+  const listEl = document.getElementById('c_docsList');
+  if (!listEl) return;
+  const creator = getActiveCreator();
+  const docs = Array.isArray(creator?.referenceDocs) ? creator.referenceDocs : [];
+
+  if (!docs.length) {
+    listEl.innerHTML = '<div class="muted-xs">Nenhum arquivo anexado ainda (suporta .pdf, .txt e .md).</div>';
+    return;
+  }
+
+  listEl.innerHTML = docs.map((d) => {
+    const kb = Math.max(1, Math.round((Number(d.size) || 0) / 1024));
+    const chars = Number(d.charCount || d.extractedText?.length || 0).toLocaleString('pt-BR');
+    return `
+      <div class="doc-item-card">
+        <div class="doc-item-meta">
+          <strong>📄 ${escapeHtml(d.name || 'Documento')}</strong>
+          <span class="muted-xs">${kb} KB • ${chars} caracteres extraídos</span>
+          <details class="mt-4">
+            <summary class="muted-xs" style="cursor:pointer;">👁️ Ver trecho extraído</summary>
+            <pre class="ep-preview-script mt-6">${escapeHtml((d.extractedText || '').slice(0, 1500))}${(d.extractedText || '').length > 1500 ? '\n...' : ''}</pre>
+          </details>
+        </div>
+        <button type="button" class="btn btn-danger-outline btn-xs del-creator-doc-btn" data-doc-id="${escapeHtml(d.id)}" title="Remover documento">🗑️</button>
+      </div>
+    `;
+  }).join('');
+
+  listEl.querySelectorAll('.del-creator-doc-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const c = getActiveCreator();
+      if (!c) return;
+      c.referenceDocs = (c.referenceDocs || []).filter((doc) => doc.id !== btn.dataset.docId);
+      await persist();
+      renderCreatorDocsList();
+      showToast('Documento removido deste perfil.', 'ok');
+    });
+  });
 }
 
 function syncFormToActiveCreator() {
@@ -1348,6 +1480,8 @@ function syncFormToActiveCreator() {
   c.product = document.getElementById('c_product').value.trim();
   c.objections = document.getElementById('c_objections').value.trim();
   c.manychatKeyword = document.getElementById('c_manychatKeyword').value.trim().toUpperCase();
+  const briefingEl = document.getElementById('c_brandBriefing');
+  if (briefingEl) c.brandBriefing = briefingEl.value.trim();
   return c;
 }
 
@@ -1571,10 +1705,12 @@ async function loadAllPortalCategories() {
   }
 
   try {
+    const activeCreator = getActiveCreator();
     const allPortal = await runWithStatusTicker(refreshBtn, 'Atualizando tudo...', () =>
       fetchGoogleNewsAllCategories({
         dateFilter: activePortalDateFilter,
-        driveWebhookUrl: getEffectiveDriveWebhook(state, getActiveCreator())
+        driveWebhookUrl: getEffectiveDriveWebhook(state, activeCreator),
+        creator: activeCreator
       }),
       { showModelName: false }
     );
@@ -1587,10 +1723,13 @@ async function loadAllPortalCategories() {
     }
 
     if (activePortalCategory === 'busca') {
-      activePortalCategory = inferCreatorDefaultCategory(getActiveCreator());
+      activePortalCategory = allPortal.byCategory?.bolha?.length
+        ? 'bolha'
+        : inferCreatorDefaultCategory(activeCreator);
     }
     renderRadarPortal();
-    showToast(`Todas as ${GOOGLE_NEWS_CATEGORIES.length} categorias atualizadas (${allPortal.allItems.length} notícias)!`, 'ok');
+    const bolhaMsg = allPortal.byCategory?.bolha?.length ? ' + 🎯 Sua Bolha' : '';
+    showToast(`Todas as ${GOOGLE_NEWS_CATEGORIES.length} categorias${bolhaMsg} atualizadas (${allPortal.allItems.length} notícias)!`, 'ok');
   } catch (err) {
     if (listEl) {
       listEl.innerHTML = `<div class="sub-card"><p class="muted-sm" style="color:var(--red);">Não foi possível atualizar os portais agora: ${escapeHtml(err.message)}</p></div>`;
@@ -1822,10 +1961,79 @@ function wireRadarTab() {
   });
 
   document.getElementById('refreshXTrendsBtn').addEventListener('click', () => {
+    xSearchResults = null;
     loadBrazilXTrends();
   });
 
-  document.getElementById('radarXFilterInput').addEventListener('input', () => {
+  const xInput = document.getElementById('radarXFilterInput');
+  const xLiveLink = document.getElementById('radarXOpenLiveLink');
+  const xClearBtn = document.getElementById('radarXClearSearchBtn');
+
+  const triggerXTopicSearch = async () => {
+    const q = xInput?.value.trim() || '';
+    if (!q) {
+      xSearchResults = null;
+      if (xClearBtn) xClearBtn.classList.add('hidden');
+      renderRadarXTrends();
+      return;
+    }
+    const btn = document.getElementById('radarXSearchBtn');
+    const listEl = document.getElementById('radarXTrendsList');
+    if (listEl) {
+      listEl.innerHTML = `<div class="sub-card"><span class="ai-loading-inline"><span class="ai-spinner" aria-hidden="true"></span><span>Pesquisando "${escapeHtml(q)}" no X Brasil...</span></span></div>`;
+    }
+    try {
+      const res = await runWithStatusTicker(
+        btn,
+        'Pesquisando X...',
+        () => searchXTopicTrends({
+          query: q,
+          driveWebhookUrl: getEffectiveDriveWebhook(state, getActiveCreator())
+        }),
+        { showModelName: false }
+      );
+      xSearchResults = res;
+      if (xLiveLink && res.xLiveSearchUrl) {
+        xLiveLink.href = res.xLiveSearchUrl;
+        xLiveLink.classList.remove('hidden');
+      }
+      if (xClearBtn) xClearBtn.classList.remove('hidden');
+      renderRadarXTrends();
+    } catch (err) {
+      showToast(err.message, 'err');
+      renderRadarXTrends();
+    }
+  };
+
+  document.getElementById('radarXSearchBtn')?.addEventListener('click', triggerXTopicSearch);
+  xInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      triggerXTopicSearch();
+    }
+  });
+  xInput?.addEventListener('input', () => {
+    const val = xInput.value.trim();
+    if (xLiveLink) {
+      if (val) {
+        xLiveLink.href = `https://x.com/search?q=${encodeURIComponent(val)}&f=live`;
+        xLiveLink.classList.remove('hidden');
+      } else {
+        xLiveLink.classList.add('hidden');
+      }
+    }
+    if (!val && xSearchResults) {
+      xSearchResults = null;
+      if (xClearBtn) xClearBtn.classList.add('hidden');
+    }
+    renderRadarXTrends();
+  });
+
+  xClearBtn?.addEventListener('click', () => {
+    if (xInput) xInput.value = '';
+    xSearchResults = null;
+    if (xLiveLink) xLiveLink.classList.add('hidden');
+    xClearBtn.classList.add('hidden');
     renderRadarXTrends();
   });
 
@@ -1836,7 +2044,13 @@ function wireRadarTab() {
 
   document.getElementById('generateSelectedXTrendsBtn').addEventListener('click', async () => {
     const btn = document.getElementById('generateSelectedXTrendsBtn');
-    const chosen = (xTrendsCache.items || []).filter((it) => selectedXTrendIds.has(it.id));
+    const combinedPool = [...(xSearchResults?.items || []), ...(xTrendsCache.items || [])];
+    const seenX = new Set();
+    const chosen = combinedPool.filter((it) => {
+      if (!selectedXTrendIds.has(it.id) || seenX.has(it.id)) return false;
+      seenX.add(it.id);
+      return true;
+    });
     if (!chosen.length) {
       showToast('Selecione pelo menos 1 assunto do X Trending Topics abaixo.', 'err');
       return;
@@ -1952,40 +2166,54 @@ function renderRadarXTrends() {
   const filterQ = (document.getElementById('radarXFilterInput')?.value || '').trim().toLowerCase();
   if (!dayTabsEl || !listEl) return;
 
-  const allItems = Array.isArray(xTrendsCache.items) ? xTrendsCache.items : [];
+  const isSearchMode = Boolean(xSearchResults && Array.isArray(xSearchResults.items) && xSearchResults.items.length);
+  const allItems = isSearchMode
+    ? xSearchResults.items
+    : (Array.isArray(xTrendsCache.items) ? xTrendsCache.items : []);
 
-  dayTabsEl.innerHTML = X_TREND_DAY_FILTERS.map((df) => {
-    const count = df.id === 'all' ? allItems.length : allItems.filter((it) => it.dayKey === df.id).length;
-    return `
-      <button type="button" class="portal-tab-btn x-day-tab-btn ${activeXDayFilter === df.id ? 'active' : ''}" data-day="${escapeHtml(df.id)}">
-        ${escapeHtml(df.label)}${allItems.length ? ` (${count})` : ''}
-      </button>
+  if (isSearchMode) {
+    dayTabsEl.innerHTML = `
+      <span class="badge-pill">🔍 Busca no X: "${escapeHtml(xSearchResults.query)}" (${allItems.length} itens)</span>
     `;
-  }).join('');
+    if (metaEl) {
+      metaEl.textContent = `📡 Resultados e repercussões para "${xSearchResults.query}" no X • Marque abaixo para gerar pautas ou clique em ✕ Limpar para voltar aos Trending Topics.`;
+    }
+  } else {
+    dayTabsEl.innerHTML = X_TREND_DAY_FILTERS.map((df) => {
+      const count = df.id === 'all' ? allItems.length : allItems.filter((it) => it.dayKey === df.id).length;
+      return `
+        <button type="button" class="portal-tab-btn x-day-tab-btn ${activeXDayFilter === df.id ? 'active' : ''}" data-day="${escapeHtml(df.id)}">
+          ${escapeHtml(df.label)}${allItems.length ? ` (${count})` : ''}
+        </button>
+      `;
+    }).join('');
 
-  dayTabsEl.querySelectorAll('.x-day-tab-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      activeXDayFilter = btn.dataset.day || 'all';
-      renderRadarXTrends();
+    dayTabsEl.querySelectorAll('.x-day-tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeXDayFilter = btn.dataset.day || 'all';
+        renderRadarXTrends();
+      });
     });
-  });
 
-  if (metaEl) {
-    metaEl.textContent = allItems.length
-      ? `📡 Fonte: ${xTrendsCache.fetchedFrom || 'X Brasil'} • Atualizado em ${formatTrendDate(xTrendsCache.fetchedAt)}`
-      : 'Clique em "🔄 Atualizar X Trends" para carregar os assuntos em alta no X Brasil nos últimos 3 dias.';
+    if (metaEl) {
+      metaEl.textContent = allItems.length
+        ? `📡 Fonte: ${xTrendsCache.fetchedFrom || 'X Brasil'} • Atualizado em ${formatTrendDate(xTrendsCache.fetchedAt)}`
+        : 'Clique em "🔄 Atualizar X Trends" ou digite qualquer assunto acima e clique em 🔍 Pesquisar no X.';
+    }
   }
 
-  const filtered = allItems.filter((it) => {
-    if (activeXDayFilter !== 'all' && it.dayKey !== activeXDayFilter) return false;
-    if (filterQ && !`${it.topic} ${it.sourceName}`.toLowerCase().includes(filterQ)) return false;
-    return true;
-  });
+  const filtered = isSearchMode
+    ? allItems
+    : allItems.filter((it) => {
+        if (activeXDayFilter !== 'all' && it.dayKey !== activeXDayFilter) return false;
+        if (filterQ && !`${it.topic} ${it.sourceName}`.toLowerCase().includes(filterQ)) return false;
+        return true;
+      });
 
   if (!filtered.length) {
     listEl.innerHTML = `
       <div class="sub-card">
-        <p class="muted-sm">${allItems.length ? 'Nenhum assunto do X corresponde a este filtro.' : 'Nenhum Trending Topic carregado ainda. Clique em 🔄 Atualizar X Trends acima.'}</p>
+        <p class="muted-sm">${allItems.length ? 'Nenhum assunto do ranking local bate com esse texto. Clique em <strong>🔍 Pesquisar no X</strong> para buscar esse tema ao vivo!' : 'Nenhum Trending Topic carregado ainda. Clique em 🔄 Atualizar X Trends ou pesquise um assunto acima.'}</p>
       </div>`;
     updateXSelectionUI();
     return;
@@ -2055,10 +2283,15 @@ function renderRadarPortal() {
   }
 
   const tabs = [...GOOGLE_NEWS_CATEGORIES];
+  const bolhaKey = getPortalCacheKey('bolha', 'todas', activePortalDateFilter, '');
+  const bolhaItems = portalCategoryCache.get(bolhaKey) || [];
+  if (bolhaItems.length) {
+    tabs.unshift({ id: 'bolha', label: `🎯 Sua Bolha (${bolhaItems.length})` });
+  }
   if (effectiveSearchQ) {
     tabs.unshift({ id: 'busca', label: `🔍 Busca: ${effectiveSearchQ}` });
   } else if (activePortalCategory === 'busca') {
-    activePortalCategory = inferCreatorDefaultCategory(getActiveCreator());
+    activePortalCategory = bolhaItems.length ? 'bolha' : inferCreatorDefaultCategory(getActiveCreator());
   }
 
   tabsEl.innerHTML = tabs.map((cat) => `
@@ -3821,6 +4054,14 @@ function clearFactoryFields({ keepSeriesFree = false } = {}) {
     } else {
       partEl.value = '';
       partEl.dataset.manual = '';
+    }
+  }
+
+  if (keepSeriesFree || !serie) {
+    const modelSel = document.getElementById('f_modelSelect');
+    if (modelSel && Array.from(modelSel.options).some((o) => o.value === 'livre_ia')) {
+      modelSel.value = 'livre_ia';
+      updateModelRuleHint();
     }
   }
 

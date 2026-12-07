@@ -8,6 +8,23 @@
 
 export const SERIES_MODELS = [
   {
+    id: 'livre_ia',
+    code: 'Livre IA',
+    name: 'Geralzão Estratégico (IA escolhe a melhor estrutura)',
+    shortName: 'Livre IA (Geralzão)',
+    trigger: 'Liberdade Criativa + Retenção Natural',
+    titlePattern: '[Gancho forte e natural adaptado ao assunto]',
+    altPattern: '[Análise, opinião, história, bastidor ou tutorial livre]',
+    nameRule: 'Sem fórmula fixa: a IA escolhe a melhor estrutura narrativa para o tema mantendo fala natural PT-BR (Versão B), gancho em 2s e meta ≥ 85% no Clube IA.',
+    about: 'Deixa a IA livre para criar o melhor conteúdo para o tema sem ficar presa aos modelos fixos de série.',
+    structureFlow: 'Gancho forte em 2s → Desenvolvimento livre adaptado ao tema → Exemplo/Prova concreta → Fechamento + CTA único',
+    template: {
+      comeco: '"[Abra direto no ponto mais forte do tema nos primeiros 2 segundos, sem cumprimento e sem fórmula engessada]."',
+      desenvolvimento: '"[Desenvolva o raciocínio em fala corrida natural (storytelling, opinião de autoridade, análise de notícia ou passo prático), com exemplo concreto]."',
+      finalizacao: '"[Feche com frase marcante + 1 CTA único natural coerente com o objetivo do vídeo e corte seco]."'
+    }
+  },
+  {
     id: 'serie_01',
     code: 'Série 01',
     name: 'O que todo mundo deveria fazer, mas não faz',

@@ -10,19 +10,28 @@ const BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 
 function buildCreatorContext(creator) {
   if (!creator) return 'Criador genérico de conteúdo no Instagram.';
+  const docsFallback = Array.isArray(creator.referenceDocs) && creator.referenceDocs.length
+    ? creator.referenceDocs
+        .map((d) => `[${d.name || 'Documento'}]: ${(d.extractedText || '').slice(0, 1100)}`)
+        .join('\n')
+        .slice(0, 2200)
+    : '';
+  const brandDirective = String(creator.brandBriefing || '').trim() || docsFallback;
+
   return [
-    `CRIADOR: ${creator.name} (${creator.handle || '@perfil'})`,
-    `NICHO / PROFISSÃO: ${creator.niche}`,
-    `POSICIONAMENTO: ${creator.positioning}`,
-    `PÚBLICO-ALVO / PERSONA: ${creator.audience} (Prefixo de identificação: "${creator.targetGroupPrefix || 'A pessoa que'}")`,
-    `PRINCIPAIS DORES DO PÚBLICO:\n${creator.pains}`,
-    `MAIORES DESEJOS DO PÚBLICO:\n${creator.desires}`,
-    `OBJEÇÕES COMUNS:\n${creator.objections}`,
-    `COMUNICAÇÃO E TOM DE VOZ: Usar pronome "${creator.pronoun || 'você'}". Estilo: ${creator.tone}.`,
+    `CRIADOR: ${creator.name || 'Perfil'} (${creator.handle || '@seuperfil'})`,
+    `NICHO / PROFISSÃO: ${creator.niche || 'Geral / Aberto'}`,
+    `POSICIONAMENTO: ${creator.positioning || 'Compartilha conhecimento prático com clareza.'}`,
+    `PÚBLICO-ALVO / PERSONA: ${creator.audience || 'Público geral interessado no tema'} (Prefixo de identificação: "${creator.targetGroupPrefix || 'A pessoa que'}")`,
+    `PRINCIPAIS DORES DO PÚBLICO:\n${creator.pains || 'Não especificadas'}`,
+    `MAIORES DESEJOS DO PÚBLICO:\n${creator.desires || 'Não especificados'}`,
+    `OBJEÇÕES COMUNS:\n${creator.objections || 'Não especificadas'}`,
+    `COMUNICAÇÃO E TOM DE VOZ: Usar pronome "${creator.pronoun || 'você'}". Estilo: ${creator.tone || 'Natural, claro e conversacional'}.`,
     `PALAVRAS PROIBIDAS (NUNCA USAR): ${creator.forbiddenWords || 'oi gente tudo bem'}`,
-    `PRODUTO / SERVIÇO / CTA: ${creator.product} | Palavra-chave Direct/ManyChat: ${creator.manychatKeyword || 'EUQUERO'}`,
-    `IDENTIDADE VISUAL DAS CAPAS: Cor ${creator.brandColor || '#EC4899'} | Estilo: ${creator.visualStyle || 'Moderno e limpo'}`
-  ].join('\n');
+    `PRODUTO / SERVIÇO / CTA: ${creator.product || 'Sem produto fixo'} | Palavra-chave Direct/ManyChat: ${creator.manychatKeyword || 'EUQUERO'}`,
+    `IDENTIDADE VISUAL DAS CAPAS: Cor ${creator.brandColor || '#5E5CE6'} | Estilo: ${creator.visualStyle || 'Moderno e limpo'}`,
+    brandDirective ? `\nDOCUMENTOS DE MARCA / PRIMAL BRANDING (DIRETRIZ ESTRATÉGICA PRINCIPAL):\n${brandDirective.slice(0, 3500)}` : ''
+  ].filter(Boolean).join('\n');
 }
 
 function cleanJsonResponse(text) {
@@ -698,7 +707,7 @@ export const GEMINI_RETRY_CONFIG = {
   maxDelayMs: 4000
 };
 
-const FAST_TASK_TYPES = new Set(['radar', 'ideas', 'dna', 'engagement']);
+const FAST_TASK_TYPES = new Set(['ideas', 'dna', 'engagement']);
 const FALLBACK_CHAIN = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
 
 function buildModelExecutionQueue({ modelName = 'gemini-4-hydrogen', taskType = 'creative', autoRoute = true }) {
@@ -745,7 +754,7 @@ function computeRetryDelayMs(attempt, retryAfterHeader = null) {
   return Math.min(maxDelayMs, Math.max(0, jittered));
 }
 
-async function callGemini({ apiKey, modelName = 'gemini-4-hydrogen', taskType = 'creative', autoRoute = true, prompt, systemInstruction = '', useSearch = false, expectJson = true, onStatus = null }) {
+async function callGemini({ apiKey, modelName = 'gemini-4-hydrogen', taskType = 'creative', autoRoute = true, prompt, userParts = null, systemInstruction = '', useSearch = false, expectJson = true, onStatus = null }) {
   if (!apiKey) {
     throw new Error('NO_API_KEY');
   }
@@ -771,7 +780,7 @@ async function callGemini({ apiKey, modelName = 'gemini-4-hydrogen', taskType = 
 
       try {
         const body = {
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          contents: [{ role: 'user', parts: Array.isArray(userParts) && userParts.length ? userParts : [{ text: prompt }] }],
           generationConfig: {
             temperature: 0.78
           }
@@ -1075,9 +1084,9 @@ ${buildCreatorContext(creator)}
 PARÂMETROS DO EPISÓDIO:
 - Série / Pasta: ${hasSeries ? `"${cleanSeries}"${validPart ? ` (Parte ${validPart})` : ''}` : 'Sem pasta definida ainda (Roteiro avulso)'}
 - Modelo Escolhido: ${modelObj.code}: "${modelObj.name}"
-  Regra de título deste modelo: ${modelObj.nameRule}
-  Fluxo obrigatório do roteiro: ${modelObj.structureFlow}
-  Esqueleto base: ${JSON.stringify(modelObj.template)}
+  ${modelObj.id === 'livre_ia'
+    ? 'MODO LIVRE IA (GERALZÃO): Você NÃO precisa seguir fórmulas fixas de série. Escolha a estrutura narrativa mais forte para o tema (opinião, análise de cenário, história prática ou tutorial direto), mantendo gancho imediato em 2s, fala corrida PT-BR natural (Versão B) e qualidade ≥ 85%.'
+    : `Regra de título deste modelo: ${modelObj.nameRule}\n  Fluxo obrigatório do roteiro: ${modelObj.structureFlow}\n  Esqueleto base: ${JSON.stringify(modelObj.template)}`}
 - Tema / Situação deste episódio: ${topic || 'Escolha uma dor específica de alto impacto do público do criador'}
 - Etapa do Funil: ${funnelObj.label} (${funnelObj.focus})
 - Objetivo Viral Principal: ${hierarchyObj.label} (${hierarchyObj.hint})
@@ -1771,7 +1780,47 @@ export async function fetchGoogleNewsPortal({ categoryId = 'brasil', subCategory
   };
 }
 
-export async function fetchGoogleNewsAllCategories({ dateFilter = 'any', driveWebhookUrl = '', onStatus = null } = {}) {
+const BUBBLE_STOPWORDS = new Set([
+  'para', 'como', 'sobre', 'entre', 'com', 'sem', 'pelo', 'pela', 'pelos', 'pelas',
+  'mais', 'menos', 'muito', 'muita', 'tudo', 'todo', 'toda', 'cada', 'isso', 'esse',
+  'essa', 'este', 'esta', 'aqui', 'onde', 'quando', 'quem', 'qual', 'ajudo', 'ajuda',
+  'pessoas', 'clientes', 'público', 'trabalho', 'profissional', 'area', 'área', 'nicho',
+  'conteudo', 'conteúdo', 'instagram', 'reels', 'marca', 'criador', 'perfil', 'geral'
+]);
+
+export function buildCreatorBubbleQuery(creator) {
+  if (!creator) return '';
+  let briefingHints = '';
+  const briefing = String(creator.brandBriefing || '');
+  const kwLineMatch = briefing.match(/palavras[- ]chave[^:\n]*:\s*([^\n]+)/i);
+  if (kwLineMatch) briefingHints = kwLineMatch[1];
+
+  const rawText = [
+    creator.niche || '',
+    creator.positioning || '',
+    briefingHints
+  ].join(' ');
+
+  const words = rawText
+    .replace(/[^\p{L}\p{N}\s-]/gu, ' ')
+    .split(/\s+/)
+    .map((w) => w.trim())
+    .filter((w) => w.length >= 4 && !BUBBLE_STOPWORDS.has(w.toLowerCase()));
+
+  const unique = [];
+  const seen = new Set();
+  for (const w of words) {
+    const low = w.toLowerCase();
+    if (!seen.has(low)) {
+      seen.add(low);
+      unique.push(w);
+    }
+    if (unique.length >= 4) break;
+  }
+  return unique.length ? unique.join(' OR ') : '';
+}
+
+export async function fetchGoogleNewsAllCategories({ dateFilter = 'any', driveWebhookUrl = '', creator = null, onStatus = null } = {}) {
   if (typeof onStatus === 'function') onStatus('Buscando todas as categorias do Google Notícias...');
 
   const feeds = GOOGLE_NEWS_CATEGORIES.map((cat) => {
@@ -1783,21 +1832,35 @@ export async function fetchGoogleNewsAllCategories({ dateFilter = 'any', driveWe
     };
   });
 
+  const bubbleQuery = buildCreatorBubbleQuery(creator);
   const byCategory = {};
   GOOGLE_NEWS_CATEGORIES.forEach((c) => { byCategory[c.id] = []; });
+  if (bubbleQuery) byCategory.bolha = [];
 
   let rawCollected = [];
   let fetchedFrom = 'Google News RSS';
   let appsScriptDiag = 'no_url';
   let appsScriptDetail = '';
 
-  const scriptRes = await fetchViaAppsScript({
-    urls: feeds.map((f) => f.url),
-    labels: feeds.map((f) => f.label),
-    categoryIds: feeds.map((f) => f.categoryId),
-    dateFilter,
-    driveWebhookUrl
-  });
+  const [scriptRes, bubbleRes] = await Promise.all([
+    fetchViaAppsScript({
+      urls: feeds.map((f) => f.url),
+      labels: feeds.map((f) => f.label),
+      categoryIds: feeds.map((f) => f.categoryId),
+      dateFilter,
+      driveWebhookUrl
+    }),
+    bubbleQuery
+      ? fetchGoogleNewsPortal({
+          categoryId: 'busca',
+          focusQuery: bubbleQuery,
+          dateFilter: dateFilter === 'any' ? '7d' : dateFilter,
+          driveWebhookUrl,
+          onStatus: null
+        }).catch(() => ({ items: [] }))
+      : Promise.resolve({ items: [] })
+  ]);
+
   appsScriptDiag = scriptRes.diag;
   appsScriptDetail = scriptRes.detail;
 
@@ -1827,19 +1890,33 @@ export async function fetchGoogleNewsAllCategories({ dateFilter = 'any', driveWe
     });
   });
 
+  if (bubbleQuery && Array.isArray(bubbleRes?.items) && bubbleRes.items.length) {
+    byCategory.bolha = dedupePortalItems(
+      bubbleRes.items.map((it) => ({
+        ...it,
+        categoryId: 'bolha',
+        categoryLabel: '🎯 Sua Bolha',
+        publishedAt: it.publishedAt || formatTrendDate(it.pubDate)
+      })),
+      18
+    );
+    rawCount += byCategory.bolha.length;
+  }
+
   Object.keys(byCategory).forEach((cid) => {
     const deduped = dedupePortalItems(byCategory[cid], 20);
     byCategory[cid] = filterNewsByDate(deduped, dateFilter);
   });
 
   const allItems = dedupePortalItems(
-    GOOGLE_NEWS_CATEGORIES.flatMap((c) => byCategory[c.id] || []),
-    60
+    [...(byCategory.bolha || []), ...GOOGLE_NEWS_CATEGORIES.flatMap((c) => byCategory[c.id] || [])],
+    70
   );
 
   return {
     byCategory,
     allItems,
+    bubbleQuery,
     rawCount,
     fetchedFrom,
     appsScriptDiag,
@@ -1875,6 +1952,9 @@ export function detectBestSeriesModelId({ title = '', funnel = '', suggestedMode
     if (serieMatch) {
       const num = serieMatch[1] || serieMatch[2];
       return `serie_0${num}`;
+    }
+    if (/livre[\s_-]*ia|geral|livre/i.test(raw)) {
+      return 'livre_ia';
     }
     if (/c[óo]digo[\s_-]*viral|timing|viral/i.test(raw)) {
       return 'codigo_viral';
@@ -1928,6 +2008,7 @@ REGRAS ESTRITAS:
 3. Em cada item, informe exatamente o "sourceIndex" correspondente (número de 1 a ${feedSlice.length}), sem repetir a mesma notícia.
 4. Para cada notícia escolhida, faça uma "bubbleBridge" conectando esse assunto real à bolha do criador sem parecer página de fofoca, e crie 3 ângulos de Reels (Topo=Descoberta <30s, Meio=Conexão 30-45s, Fundo=Venda 45-60s).
 5. Escolha EXATAMENTE o "modelId" mais fiel ao estilo do título/ângulo criado:
+- "livre_ia": narrativa livre estratégica (análise, opinião de autoridade, história ou explicação natural sem bordão fixo).
 - "codigo_viral": notícia quente, alerta, segredo, quebra de padrão, descoberta rápida (<30s).
 - "serie_01": formato "O que toda pessoa que [situação] deveria fazer, mas não faz".
 - "serie_02": formato "Comece a [ação prática imediata]...".
@@ -2272,6 +2353,7 @@ REGRAS ESTRITAS:
 2. Gere EXATAMENTE ${slice.length} card(s) de conteúdo (um para cada trend selecionado acima, sem repetir "sourceIndex").
 3. Em cada card, faça uma "bubbleBridge" conectando esse assunto viral do X à bolha e ao público do criador sem parecer página de fofoca, e crie 3 ângulos de Reels (Topo=Descoberta <30s, Meio=Conexão 30-45s, Fundo=Venda 45-60s).
 4. Escolha EXATAMENTE o "modelId" mais fiel ao estilo do título/ângulo criado:
+- "livre_ia": narrativa livre estratégica (análise, opinião de autoridade, história ou explicação natural sem bordão fixo).
 - "codigo_viral": assunto quente, debate, alerta, quebra de padrão, descoberta rápida (<30s).
 - "serie_01": formato "O que toda pessoa que [situação] deveria fazer, mas não faz".
 - "serie_02": formato "Comece a [ação prática imediata]...".
@@ -2420,10 +2502,11 @@ export async function searchHotTopics({
     };
   }
 
-  // Sem pesquisa específica: busca TODAS as 7 categorias do Google Notícias em paralelo
+  // Sem pesquisa específica: busca TODAS as 7 categorias + bolha do criador em paralelo
   const allPortal = await fetchGoogleNewsAllCategories({
     dateFilter,
     driveWebhookUrl,
+    creator,
     onStatus
   });
 
@@ -2431,9 +2514,16 @@ export async function searchHotTopics({
     throwDetailedRadarError(allPortal);
   }
 
-  // Monta pool balanceado com até 4 notícias mais recentes de cada uma das 7 categorias (máx 24)
+  // Monta pool priorizando até 8 notícias da bolha do criador + editorias gerais (máx 24)
   const balancedPool = [];
   const seenPool = new Set();
+  (allPortal.byCategory.bolha || []).slice(0, 8).forEach((item) => {
+    const key = item?.link || item?.title;
+    if (item && key && !seenPool.has(key)) {
+      seenPool.add(key);
+      balancedPool.push(item);
+    }
+  });
   for (let round = 0; round < 4 && balancedPool.length < 24; round++) {
     for (const cat of GOOGLE_NEWS_CATEGORIES) {
       const item = (allPortal.byCategory[cat.id] || [])[round];
@@ -2448,7 +2538,7 @@ export async function searchHotTopics({
   const generated = await generateAnglesFromSelectedNews({
     creator,
     articles: balancedPool.length ? balancedPool : allPortal.allItems,
-    focusQuery: '',
+    focusQuery: allPortal.bubbleQuery || '',
     count: 5,
     apiKey,
     modelName,
@@ -2458,13 +2548,18 @@ export async function searchHotTopics({
 
   const usedLinks = new Set(generated.usedArticleLinks);
   const portalByCategory = {};
+  if (allPortal.byCategory.bolha?.length) {
+    const listB = allPortal.byCategory.bolha;
+    const remB = listB.filter((it) => !usedLinks.has(it.link));
+    portalByCategory.bolha = remB.length ? remB : listB;
+  }
   GOOGLE_NEWS_CATEGORIES.forEach((cat) => {
     const list = allPortal.byCategory[cat.id] || [];
     const remaining = list.filter((it) => !usedLinks.has(it.link));
     portalByCategory[cat.id] = remaining.length ? remaining : list;
   });
 
-  const defaultCat = categoryId || inferCreatorDefaultCategory(creator);
+  const defaultCat = categoryId || (portalByCategory.bolha?.length ? 'bolha' : inferCreatorDefaultCategory(creator));
   const defaultArticles = portalByCategory[defaultCat]?.length
     ? portalByCategory[defaultCat]
     : allPortal.allItems.filter((it) => !usedLinks.has(it.link));
@@ -3250,6 +3345,241 @@ Retorne EXATAMENTE este JSON:
     ...parsed,
     modelUsed,
     fellBackFrom,
+    generatedBy: `IA (${modelUsed})`
+  };
+}
+
+// ============================================================================
+// 8. BUSCA ATIVA NO X (TWITTER) & DOCUMENTOS DE MARCA (PDF / TXT / MD)
+// ============================================================================
+
+export async function searchXTopicTrends({ query, driveWebhookUrl = '', onStatus = null } = {}) {
+  const cleanQuery = String(query || '').trim();
+  if (!cleanQuery) {
+    throw new Error('Digite um assunto, palavra-chave ou #hashtag para pesquisar no X.');
+  }
+
+  const xLiveSearchUrl = `https://x.com/search?q=${encodeURIComponent(cleanQuery)}&f=live`;
+  if (typeof onStatus === 'function') onStatus(`Pesquisando "${cleanQuery}" no X Brasil...`);
+
+  let portal = await fetchGoogleNewsPortal({
+    categoryId: 'busca',
+    focusQuery: `(${cleanQuery}) ("no X" OR "no Twitter" OR viralizou OR repercussão)`,
+    dateFilter: '7d',
+    driveWebhookUrl,
+    onStatus: null
+  }).catch(() => ({ items: [] }));
+
+  if (!portal.items || portal.items.length < 3) {
+    const broader = await fetchGoogleNewsPortal({
+      categoryId: 'busca',
+      focusQuery: cleanQuery,
+      dateFilter: '7d',
+      driveWebhookUrl,
+      onStatus: null
+    }).catch(() => ({ items: [] }));
+    const merged = dedupePortalItems([...(portal.items || []), ...(broader.items || [])], 15);
+    portal = { ...portal, items: merged };
+  }
+
+  const items = [
+    {
+      id: `xsearch::direct::${cleanQuery.toLowerCase().slice(0, 32)}`,
+      rank: 1,
+      topic: `Assunto no X: "${cleanQuery}" (discussão aberta)`,
+      volume: 'Busca direta no X',
+      dayKey: 'busca',
+      dayLabel: 'Busca X',
+      publishedAt: 'Ao vivo',
+      sourceName: 'X Search (Ao vivo)',
+      xSearchUrl: xLiveSearchUrl,
+      sourceUrl: xLiveSearchUrl
+    },
+    ...(portal.items || []).slice(0, 14).map((it, idx) => ({
+      id: `xsearch::${idx}::${String(it.title || '').toLowerCase().slice(0, 32)}`,
+      rank: idx + 2,
+      topic: it.title,
+      volume: it.sourceName || 'Repercussão 7d',
+      dayKey: 'busca',
+      dayLabel: 'Busca X',
+      publishedAt: it.publishedAt || 'Recente',
+      sourceName: `X / ${it.sourceName || 'Repercussão'}`,
+      xSearchUrl: `https://x.com/search?q=${encodeURIComponent(cleanQuery)}&f=live`,
+      sourceUrl: it.link || xLiveSearchUrl
+    }))
+  ];
+
+  return {
+    items,
+    query: cleanQuery,
+    xLiveSearchUrl,
+    fetchedAt: new Date().toISOString()
+  };
+}
+
+let pdfJsPromise = null;
+async function ensurePdfJsLoaded() {
+  if (typeof window === 'undefined') return null;
+  if (window.pdfjsLib) return window.pdfjsLib;
+  if (!pdfJsPromise) {
+    pdfJsPromise = new Promise((resolve) => {
+      const script = document.createElement('script');
+      script.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+      script.async = true;
+      script.onload = () => {
+        if (window.pdfjsLib) {
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+            'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        }
+        resolve(window.pdfjsLib || null);
+      };
+      script.onerror = () => resolve(null);
+      document.head.appendChild(script);
+    });
+  }
+  return pdfJsPromise;
+}
+
+function arrayBufferToBase64(buffer) {
+  const bytes = new Uint8Array(buffer);
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const chunk = bytes.subarray(i, i + chunkSize);
+    binary += String.fromCharCode.apply(null, chunk);
+  }
+  return btoa(binary);
+}
+
+export async function extractTextFromUploadedFile(file, { apiKey = '', modelName = 'gemini-4-hydrogen', autoRoute = true, onStatus = null } = {}) {
+  if (!file) throw new Error('Nenhum arquivo selecionado.');
+  const name = file.name || 'documento';
+  const size = Number(file.size || 0);
+  const ext = name.split('.').pop()?.toLowerCase() || '';
+  const mimeType = file.type || (ext === 'pdf' ? 'application/pdf' : 'text/plain');
+
+  let extractedText = '';
+  let method = 'texto';
+
+  if (ext === 'txt' || ext === 'md' || ext === 'markdown' || ext === 'csv' || ext === 'json') {
+    extractedText = await file.text();
+    method = 'texto_local';
+  } else if (ext === 'pdf' || mimeType === 'application/pdf') {
+    const buffer = await file.arrayBuffer();
+    if (typeof onStatus === 'function') onStatus(`Lendo PDF "${name}"...`);
+    const pdfjsLib = await ensurePdfJsLoaded();
+    if (pdfjsLib) {
+      try {
+        const doc = await pdfjsLib.getDocument({ data: buffer.slice(0) }).promise;
+        const maxPages = Math.min(doc.numPages || 1, 60);
+        const pageTexts = [];
+        for (let p = 1; p <= maxPages; p++) {
+          const page = await doc.getPage(p);
+          const content = await page.getTextContent();
+          const line = (content.items || []).map((item) => item.str || '').join(' ').replace(/\s+/g, ' ').trim();
+          if (line) pageTexts.push(line);
+          if (pageTexts.join('\n').length >= 40000) break;
+        }
+        extractedText = pageTexts.join('\n\n').slice(0, 40000);
+        method = 'pdfjs_local';
+      } catch {
+        extractedText = '';
+      }
+    }
+
+    if (extractedText.trim().length < 80) {
+      if (!apiKey) {
+        throw new Error(`Não foi possível extrair texto selecionável do PDF "${name}" sem chave Gemini API configurada (pode ser um PDF escaneado).`);
+      }
+      if (size > 6 * 1024 * 1024) {
+        throw new Error(`O PDF "${name}" está acima de 6 MB e não possui texto selecionável. Exporte como PDF de texto ou .txt/.md.`);
+      }
+      if (typeof onStatus === 'function') onStatus(`Extraindo PDF "${name}" via Gemini...`);
+      const b64 = arrayBufferToBase64(buffer);
+      const { text } = await callGemini({
+        apiKey,
+        modelName,
+        taskType: 'creative',
+        autoRoute,
+        prompt: 'Extraia integralmente e de forma organizada o texto e conceitos principais deste documento PDF para servir de manual de marca.',
+        userParts: [
+          { inlineData: { mimeType: 'application/pdf', data: b64 } },
+          { text: 'Extraia o texto completo e os pontos-chave deste PDF em português, preservando conceitos, listas e termos originais.' }
+        ],
+        expectJson: false,
+        onStatus
+      });
+      extractedText = String(text || '').slice(0, 40000);
+      method = 'gemini_pdf_ocr';
+    }
+  } else {
+    throw new Error(`Formato não suportado (${ext}). Use arquivos .pdf, .txt ou .md.`);
+  }
+
+  const cleanText = String(extractedText || '')
+    .replace(/\u0000/g, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+
+  if (!cleanText) {
+    throw new Error(`O arquivo "${name}" não retornou texto aproveitável.`);
+  }
+
+  return {
+    name,
+    size,
+    mimeType,
+    extractedText: cleanText,
+    charCount: cleanText.length,
+    method
+  };
+}
+
+export async function synthesizeBrandBriefing({ creator, docs = [], apiKey = '', modelName = 'gemini-4-hydrogen', autoRoute = true, onStatus = null }) {
+  const validDocs = (Array.isArray(docs) ? docs : []).filter((d) => String(d?.extractedText || '').trim());
+  if (!validDocs.length) {
+    throw new Error('Anexe pelo menos 1 documento (.pdf, .txt ou .md) antes de sintetizar.');
+  }
+
+  const combined = validDocs
+    .map((d) => `=== DOCUMENTO: ${d.name} ===\n${String(d.extractedText || '').slice(0, 12000)}`)
+    .join('\n\n')
+    .slice(0, 28000);
+
+  if (!apiKey) {
+    return {
+      briefing: combined.slice(0, 2400),
+      generatedBy: 'Resumo Local'
+    };
+  }
+
+  const prompt = `Leia o(s) documento(s) de marca abaixo (ex: Primal Branding, guia editorial ou manual de posicionamento) do criador "${creator?.name || 'Meu Perfil'}" (${creator?.niche || 'Nicho geral'}) e gere UMA SÍNTESE PRÁTICA DE DIRETRIZ DE CONTEÚDO (máximo 2.400 caracteres) em português do Brasil.
+NUNCA use travessões (— ou –).
+
+Estruture exatamente nestes 6 tópicos curtos e densos:
+1. Tese Central e História de Origem:
+2. Públicos e Dores Reais:
+3. Crenças, Posicionamentos e Inimigos Comuns:
+4. Tom de Voz, Rituais e Vocabulário Proprietário (o que dizer e o que evitar):
+5. Ofertas e Chamadas para Ação (CTAs):
+6. Palavras-Chave da Bolha (para o Radar buscar notícias): liste de 5 a 8 termos separados por vírgula.
+
+DOCUMENTOS ANEXADOS:
+${combined}`;
+
+  const { text, modelUsed } = await callGemini({
+    apiKey,
+    modelName,
+    taskType: 'creative',
+    autoRoute,
+    prompt,
+    expectJson: false,
+    onStatus
+  });
+
+  return {
+    briefing: humanizeTextPtBr(String(text || '').trim(), '').text.slice(0, 3500),
     generatedBy: `IA (${modelUsed})`
   };
 }

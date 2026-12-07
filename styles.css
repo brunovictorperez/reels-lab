@@ -2652,3 +2652,32 @@ body { padding: 18px 22px; }
     position: static;
   }
 }
+
+/* ============================================================================
+   DOCUMENTOS DE MARCA / PRIMAL BRANDING NO DNA
+   ============================================================================ */
+
+.docs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.doc-item-card {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--glass-input);
+}
+
+.doc-item-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}

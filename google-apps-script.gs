@@ -172,7 +172,7 @@ function buildCreatorBundle_(state, creatorId) {
   }
 
   return {
-    version: 'v13',
+    version: 'v14',
     savedAt: new Date().toISOString(),
     creator: creator,
     series: series,
@@ -383,7 +383,7 @@ function deleteProfileFromDrive_(root, creatorId, creatorName, deleteReadableFol
 
   return {
     ok: true,
-    version: 'v13',
+    version: 'v14',
     deleted: true,
     creatorId: creatorId,
     trashedProfileFile: trashedProfileFile,
@@ -494,10 +494,10 @@ function doGet(e) {
     }
 
     if (action === 'ping_news') {
-      return jsonResponse_({ ok: true, version: 'v13', status: 'Reels Lab Google Notícias & X Trends v13 ativo' });
+      return jsonResponse_({ ok: true, version: 'v14', status: 'Reels Lab Google Notícias & X Trends v14 ativo' });
     }
 
-    return jsonResponse_({ ok: true, version: 'v13', status: 'Reels Lab Drive Sync v13 ativo', folder: root.getName() });
+    return jsonResponse_({ ok: true, version: 'v14', status: 'Reels Lab Drive Sync v14 ativo', folder: root.getName() });
   } catch (err) {
     return jsonResponse_({ ok: false, error: err.message });
   }
@@ -509,7 +509,7 @@ function doPost(e) {
     var action = payload.action || 'sync';
 
     if (action === 'ping_news') {
-      return jsonResponse_({ ok: true, version: 'v13' });
+      return jsonResponse_({ ok: true, version: 'v14' });
     }
 
     if (action === 'fetch_article') {
@@ -655,7 +655,7 @@ function doPost(e) {
 
       return jsonResponse_({
         ok: collected.length > 0,
-        version: 'v13',
+        version: 'v14',
         items: collected,
         errors: errors,
         needsAuth: needsAuth,
@@ -771,7 +771,7 @@ function doPost(e) {
       var collectedX = [].concat(byDay.hoje, byDay.ontem, byDay['2dias']);
       return jsonResponse_({
         ok: collectedX.length > 0,
-        version: 'v13',
+        version: 'v14',
         items: collectedX,
         days: days,
         errors: xErrors,
@@ -785,7 +785,7 @@ function doPost(e) {
     if (action === 'list_profiles') {
       return jsonResponse_({
         ok: true,
-        version: 'v13',
+        version: 'v14',
         profiles: listProfilesFromDrive_(root),
         folderUrl: root.getUrl()
       });
@@ -795,9 +795,9 @@ function doPost(e) {
       var targetLoadId = String(payload.creatorId || '').trim();
       var bundle = loadProfileFromDrive_(root, targetLoadId);
       if (!bundle) {
-        return jsonResponse_({ ok: true, version: 'v13', found: false });
+        return jsonResponse_({ ok: true, version: 'v14', found: false });
       }
-      return jsonResponse_({ ok: true, version: 'v13', found: true, profile: bundle });
+      return jsonResponse_({ ok: true, version: 'v14', found: true, profile: bundle });
     }
 
     if (action === 'delete_profile') {
@@ -911,11 +911,60 @@ function doPost(e) {
             }
           }
         });
+
+        // 3. Exporta documentos de marca e diretriz (Primal Branding / PDFs / TXT) na pasta _documentos do perfil
+        state.creators.forEach(function (creator) {
+          if (!creator) return;
+          var hasBriefing = Boolean(creator.brandBriefing && String(creator.brandBriefing).trim());
+          var docsList = Array.isArray(creator.referenceDocs) ? creator.referenceDocs : [];
+          if (!hasBriefing && !docsList.length) return;
+
+          var creatorFolder = getOrCreateFolder_(root, creator.name || 'Criador');
+          var docsFolder = getOrCreateFolder_(creatorFolder, '_documentos');
+
+          if (hasBriefing) {
+            var briefingName = '00_Diretriz_Marca_Briefing.txt';
+            var briefingContent = [
+              'REELS LAB — DIRETRIZ ESTRATÉGICA DA MARCA',
+              'Perfil: ' + (creator.name || '') + ' (' + (creator.handle || '') + ')',
+              'Atualizado em: ' + new Date().toISOString(),
+              '============================================================',
+              '',
+              String(creator.brandBriefing || '')
+            ].join('\n');
+            var existingBriefing = docsFolder.getFilesByName(briefingName);
+            if (existingBriefing.hasNext()) {
+              existingBriefing.next().setContent(briefingContent);
+            } else {
+              docsFolder.createFile(briefingName, briefingContent, MimeType.PLAIN_TEXT);
+            }
+          }
+
+          docsList.forEach(function (doc, idx) {
+            if (!doc || !doc.extractedText) return;
+            var rawDocName = String(doc.name || ('Documento_' + (idx + 1))).replace(/\.[^.]+$/, '');
+            var safeDocName = rawDocName.replace(/[\/\\:*?"<>|]/g, '-').slice(0, 60).trim() + '.txt';
+            var docBody = [
+              'DOCUMENTO ANEXADO: ' + (doc.name || safeDocName),
+              'Perfil: ' + (creator.name || ''),
+              'Anexado em: ' + (doc.addedAt || ''),
+              '============================================================',
+              '',
+              String(doc.extractedText || '')
+            ].join('\n');
+            var existingDoc = docsFolder.getFilesByName(safeDocName);
+            if (existingDoc.hasNext()) {
+              existingDoc.next().setContent(docBody);
+            } else {
+              docsFolder.createFile(safeDocName, docBody, MimeType.PLAIN_TEXT);
+            }
+          });
+        });
       }
 
       return jsonResponse_({
         ok: true,
-        version: 'v13',
+        version: 'v14',
         savedProfiles: savedProfilesCount,
         syncedAt: new Date().toISOString(),
         folderName: root.getName(),
