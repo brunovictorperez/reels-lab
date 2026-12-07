@@ -1,25 +1,22 @@
-# ▶ Reels Lab — Estúdio de Séries & Roteiros Virais
+# ▶ Reels Lab 2.0 — Estúdio Tudo-em-1 de Conteúdo & Reels Virais
 
-Aplicativo Web e **PWA (instalável no celular e computador)** construído com base nas metodologias **O Meu Modelo de Reels**, **Guia de 33 Profissões / 165 Ideias** e **Código Viral**.
+Aplicativo Web e **PWA (instalável no celular e computador)** construído com base nas metodologias **O Meu Modelo de Reels**, **Guia de 33 Profissões / 165 Ideias**, **Código Viral** e suíte completa do **Instagram Agent em PT-BR (Versão B)**.
 
 Não precisa de servidor pago, Node.js ou banco de dados externo: basta subir no **GitHub Pages** (gratuito) e usar.
 
 ---
 
-## ✨ O que o Reels Lab faz
+## ✨ O que há de novo no Reels Lab 2.0
 
-1. **👤 DNA do Criador (Multi-Perfis):** Cadastre quantos perfis quiser (seu perfil ou de clientes), com persona, dores, desejos, pronome (`tu`/`você`), palavras proibidas (Teste da Conversa), produto e palavra-chave de Direct/ManyChat. Inclui importação rápida de qualquer uma das **33 profissões** do guia.
-2. **🔥 Radar de Temas Quentes (Timing):** Pesquisa notícias atuais e tendências do momento (com Google Search via Gemini) e gera 3 ângulos conectados ao seu nicho (**Topo <30s**, **Meio 30–45s**, **Fundo 45–60s**).
-3. **🎬 Fábrica de Séries & Roteiros Virais:** Cria o pacote completo do episódio usando os **5 Modelos de Série** + **Código Viral**:
-   - Texto fixo na tela (acima da cabeça + Parte X)
-   - 3 opções de Headline Viral (Específica + Curiosa + Urgente)
-   - Roteiro falado completo sem "oi, gente" e com corte seco *Porta na Cara*
-   - **Estúdio de Capa 9:16 (1080×1920 PNG)** com fundo por IA, upload de foto ou templates estúdio + guia da área segura do Feed (4:5)
-   - Legenda estratégica pronta + hashtags
-   - Prompt técnico de direção e edição com IA (CapCut AI / editores)
-4. **🔍 Clube de Análise IA & 🎥 Teleprompter:** Avalia seu roteiro no **Filtro 70%** (O que manter, O que ajustar, O que impede de crescer), otimiza em 1 clique e abre um Teleprompter em **tela cheia** para gravar olhando na altura da câmera.
-5. **📁 Pastas de Séries & Catálogo 33 Nichos:** Organiza todos os roteiros e capas em pastas por série com barra de progresso rumo às **15 partes de consistência**, além do navegador com todas as **165 ideias** prontas para usar.
-6. **📅 Planejador Semanal & Guia Destrava:** Grade de segunda a domingo para intercalar séries ativas + FAQ interativo com as **14 travas mais comuns**.
+1. **⚡ Estúdio Tudo-em-1 (3 Abas Limpas):** Fluxo unificado em **Estúdio Tudo-em-1**, **Radar & Pautas** e **Biblioteca, DNA & IG**, preservando 100% dos seus perfis, séries e episódios do IndexedDB/Google Drive.
+2. **🤖 Roteamento Híbrido Inteligente + Auto-Auditoria Clube IA (85%+):**
+   - Tarefas de triagem/radar usam automaticamente modelos leves de maior cota diária (`gemini-3.5-flash-lite`), reservando seu motor criativo principal para roteiro, carrossel e auditorias (com fallback rápido em caso de `503 high demand`).
+   - A Fábrica gera o pacote completo **já auditado no Clube IA (meta ≥ 85%)** na mesma chamada, com fala corrida natural em português (Versão B), zero travessões e leitura limpa sem `[colchetes]` no **Teleprompter**.
+3. **📡 Radar Multi-Categoria com Aprovação Prévia:** Botão **🔄 Atualizar** carrega todas as categorias do Google Notícias de uma só vez; sua seleção persiste ao alternar categorias e gera apenas ângulos para aprovação (nunca roteiros inteiros sem revisão) + botão **📋 Briefing (Chat)**.
+4. **📸 Suíte Instagram-Agent PT-BR Completa:**
+   - **26 Fórmulas de Gancho + Hook Score** + **Humanizador PT-BR (0 API)** + **Linter de Legenda** (prévia dos 125 primeiros caracteres antes do `... mais`, SEO, CTA único e 3–5 hashtags)
+   - **Estúdio de Capa 9:16** e **Construtor de Carrossel 4:5 (`1080×1350 PNG`)**
+   - **Stories com Stickers**, **Comentários / Respostas / DM humanizados**, **Repurpose de Conteúdo Longo**, **Swipe File**, **Auditoria de Perfil (0–100)**, **Auditoria de Métricas** e **Checklist Diário de Engajamento**.
 
 ---
 

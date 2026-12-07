@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#F5F5F7" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="Reels Lab" />
-  <title>Reels Lab — Estúdio de Séries &amp; Roteiros</title>
+  <meta name="apple-mobile-web-app-title" content="Reels Lab 2.0" />
+  <title>Reels Lab 2.0 — Estúdio de Séries, Radar &amp; Instagram</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=8" />
   <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png?v=8" />
@@ -35,9 +35,9 @@
           <div>
             <div class="brand-name">
               <span>Reels</span><em class="serif-italic">Lab</em>
-              <span class="badge-pro">Studio</span>
+              <span class="badge-pro">2.0</span>
             </div>
-            <div class="brand-sub">Séries &amp; Código Viral</div>
+            <div class="brand-sub">Séries, Radar &amp; Instagram Studio</div>
           </div>
         </div>
       </div>
@@ -54,7 +54,7 @@
           <span id="themeToggleIcon">◐</span>
           <span id="themeToggleLabel">Escuro</span>
         </button>
-        <button id="openAiModalBtn" class="btn-chip" title="Configurar chave da API Google Gemini">
+        <button id="openAiModalBtn" class="btn-chip" title="Configurar chave da API Google Gemini e Limites">
           <span id="aiStatusDot" class="dot dot-warn"></span>
           <span id="aiStatusText">IA: Local</span>
         </button>
@@ -66,54 +66,30 @@
     </header>
 
     <div class="workspace">
-      <!-- SIDEBAR NAVIGATION -->
+      <!-- SIDEBAR NAVIGATION (3 ABAS UNIFICADAS) -->
       <aside id="sidebar" class="sidebar">
         <nav class="nav-list">
           <button class="nav-item active" data-tab="tab-factory">
             <span class="nav-icon">🎬</span>
             <div>
-              <div class="nav-title">Fábrica de Roteiros</div>
-              <div class="nav-desc">Séries, capas, legendas &amp; IA</div>
-            </div>
-          </button>
-
-          <button class="nav-item" data-tab="tab-creator">
-            <span class="nav-icon">👤</span>
-            <div>
-              <div class="nav-title">DNA do Criador</div>
-              <div class="nav-desc">Perfis, persona &amp; preenchimento</div>
+              <div class="nav-title">Estúdio Tudo-em-1</div>
+              <div class="nav-desc">Roteiro, Clube IA, Capa &amp; IG</div>
             </div>
           </button>
 
           <button class="nav-item" data-tab="tab-radar">
             <span class="nav-icon">🔥</span>
             <div>
-              <div class="nav-title">Radar de Trends</div>
-              <div class="nav-desc">Notícias quentes &amp; timing</div>
+              <div class="nav-title">Radar &amp; Pautas</div>
+              <div class="nav-desc">Notícias, X, Repurpose &amp; Swipe</div>
             </div>
           </button>
 
           <button class="nav-item" data-tab="tab-library">
             <span class="nav-icon">📁</span>
             <div>
-              <div class="nav-title">Pastas &amp; 33 Nichos</div>
-              <div class="nav-desc">Histórico e 165 ideias</div>
-            </div>
-          </button>
-
-          <button class="nav-item" data-tab="tab-club">
-            <span class="nav-icon">🔍</span>
-            <div>
-              <div class="nav-title">Clube IA &amp; Teleprompter</div>
-              <div class="nav-desc">Análise 70% + gravação</div>
-            </div>
-          </button>
-
-          <button class="nav-item" data-tab="tab-planner">
-            <span class="nav-icon">📅</span>
-            <div>
-              <div class="nav-title">Planejador &amp; Destrava</div>
-              <div class="nav-desc">Grade Seg–Dom + Guia Extra</div>
+              <div class="nav-title">Biblioteca, DNA &amp; IG</div>
+              <div class="nav-desc">Pastas, DNA, Agenda &amp; Auditoria</div>
             </div>
           </button>
         </nav>
@@ -130,269 +106,186 @@
       <main class="main-content">
 
         <!-- =========================================================
-             TAB 1: DNA DO CRIADOR (MULTI-PERFIS + PREENCHIMENTO RÁPIDO)
-             ========================================================= -->
-        <section id="tab-creator" class="tab-panel">
-          <div class="section-header">
-            <div>
-              <h1>DNA do <em class="serif-italic">Criador</em></h1>
-              <p>Cadastre quantos perfis quiser. Toda geração respeita a persona, dores e o tom natural do <strong>criador ativo</strong>.</p>
-            </div>
-            <div class="header-actions">
-              <button id="openDriveProfilesBtn" class="btn btn-secondary">☁️ Perfis no Drive</button>
-              <button id="newCreatorBtn" class="btn btn-secondary">➕ Novo Perfil</button>
-              <button id="deleteCreatorBtn" class="btn btn-danger-outline">🗑️ Excluir</button>
-              <button id="saveCreatorBtn" class="btn btn-primary">💾 Salvar DNA</button>
-            </div>
-          </div>
-
-          <!-- DUAL QUICK FILL CARD -->
-          <div class="card highlight-card quickfill-dual-grid">
-            <div class="quickfill-pane">
-              <div class="step-kicker">Opção 1 · Criador Ativo</div>
-              <h3>⚡ Preenchimento Rápido para o <em class="serif-italic">Criador Ativo</em></h3>
-              <p class="muted-sm">Lê o Nome, Nicho ou Posicionamento que você já digitou abaixo e completa todo o DNA + 5 séries sob medida.</p>
-              <div class="inline-controls mt-12">
-                <button type="button" id="quickFillActiveCreatorBtn" class="btn btn-gradient">
-                  ✨ Completar DNA &amp; Criar 5 Séries
-                </button>
-              </div>
-            </div>
-
-            <div class="quickfill-divider"></div>
-
-            <div class="quickfill-pane">
-              <div class="step-kicker">Opção 2 · Catálogo Oficial</div>
-              <h3>📚 Preenchimento pelas <em class="serif-italic">33 Profissões</em></h3>
-              <p class="muted-sm">Escolha uma profissão para preencher todo o DNA automaticamente e importar as 5 séries oficiais com Partes 1, 2 e 3.</p>
-              <div class="inline-controls mt-12">
-                <select id="importProfessionSelect" class="input flex-1"></select>
-                <button type="button" id="applyProfessionBtn" class="btn btn-primary">Aplicar Profissão</button>
-              </div>
-            </div>
-          </div>
-
-          <form id="creatorForm" class="grid-2">
-            <div class="card">
-              <h3>1. Identidade &amp; Nicho</h3>
-              <div class="form-group">
-                <label>Nome do Criador / Marca</label>
-                <input type="text" id="c_name" class="input" placeholder="Ex: Dra. Laryssa Perez" required />
-              </div>
-              <div class="form-group">
-                <label>@Arroba do Instagram / TikTok</label>
-                <input type="text" id="c_handle" class="input" placeholder="Ex: @seuperfil" />
-              </div>
-              <div class="form-group">
-                <label>Nicho / Profissão Principal</label>
-                <input type="text" id="c_niche" class="input" placeholder="Ex: Nutrição, Advocacia, Estética..." />
-              </div>
-              <div class="form-group">
-                <label>Posicionamento em 1 Frase</label>
-                <textarea id="c_positioning" class="input" rows="2" placeholder="Quem você ajuda e qual transformação entrega?"></textarea>
-              </div>
-              <div class="grid-2-tight">
-                <div class="form-group">
-                  <label>Cor Sutil de Destaque</label>
-                  <input type="color" id="c_brandColor" class="input color-input" value="#8B5CF6" />
-                </div>
-                <div class="form-group">
-                  <label>Estilo Visual das Capas</label>
-                  <input type="text" id="c_visualStyle" class="input" placeholder="Ex: Minimalista claro, luz natural..." />
-                </div>
-              </div>
-            </div>
-
-            <div class="card">
-              <h3>2. Persona &amp; Público-Alvo</h3>
-              <div class="form-group">
-                <label>Prefixo da Série 03 ("Quem é seu público?")</label>
-                <select id="c_targetGroupPrefix" class="input">
-                  <option value="A mulher que">A mulher que...</option>
-                  <option value="A pessoa que">A pessoa que...</option>
-                  <option value="O homem que">O homem que...</option>
-                  <option value="A mãe que">A mãe que...</option>
-                  <option value="A empreendedora que">A empreendedora que...</option>
-                  <option value="O profissional que">O profissional que...</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label>Descrição da Persona</label>
-                <textarea id="c_audience" class="input" rows="2" placeholder="Idade, rotina, momento de vida..."></textarea>
-              </div>
-              <div class="form-group">
-                <label>3 Maiores Dores Cotidianas (Situações reais)</label>
-                <textarea id="c_pains" class="input" rows="3" placeholder="Ex: Chega do trabalho sem energia e..."></textarea>
-              </div>
-              <div class="form-group">
-                <label>3 Maiores Desejos Concretos</label>
-                <textarea id="c_desires" class="input" rows="2" placeholder="Ex: Ter resultado sem abrir mão de..."></textarea>
-              </div>
-            </div>
-
-            <div class="card">
-              <h3>3. Voz &amp; Teste da Conversa</h3>
-              <div class="form-group">
-                <label>Pronome de Tratamento</label>
-                <select id="c_pronoun" class="input">
-                  <option value="você">Você (Padrão Brasil)</option>
-                  <option value="tu">Tu (Mais próximo / estilo Leislin)</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label>Tom de Voz e Jeito de Falar</label>
-                <textarea id="c_tone" class="input" rows="2" placeholder="Ex: Direto, acolhedor, bem-humorado, como amiga no café..."></textarea>
-              </div>
-              <div class="form-group">
-                <label>Palavras Proibidas (Evita "cara de seminário")</label>
-                <textarea id="c_forbiddenWords" class="input" rows="2" placeholder="Ex: oi gente tudo bem, outrossim, adesão, hodiernamente..."></textarea>
-              </div>
-            </div>
-
-            <div class="card">
-              <h3>4. Produto &amp; Conversão (Direct / ManyChat)</h3>
-              <div class="form-group">
-                <label>O que você vende / Próximo passo</label>
-                <textarea id="c_product" class="input" rows="2" placeholder="Ex: Consultoria individual, Curso X, Agenda clínica..."></textarea>
-              </div>
-              <div class="form-group">
-                <label>Objeções que travam o cliente</label>
-                <textarea id="c_objections" class="input" rows="2" placeholder="Ex: 'Não tenho tempo', 'Acho caro'..."></textarea>
-              </div>
-              <div class="form-group">
-                <label>Palavra-chave nos comentários (Direct / ManyChat)</label>
-                <input type="text" id="c_manychatKeyword" class="input" placeholder="Ex: QUERO, GUIA, AULA..." />
-              </div>
-            </div>
-          </form>
-        </section>
-
-        <!-- =========================================================
-             TAB 2: RADAR DE TEMAS QUENTES (TIMING + NOTÍCIAS)
+             TAB 1: RADAR & PAUTAS (NOTÍCIAS, X, REPURPOSE & SWIPE FILE)
              ========================================================= -->
         <section id="tab-radar" class="tab-panel">
           <div class="section-header">
             <div>
-              <h1>Radar de <em class="serif-italic">Trends</em></h1>
-              <p>Regra do Código Viral: <em>"Comunique algo que já está na cabeça das pessoas — ataque outras bolhas sem sair da sua."</em></p>
+              <h1>Radar &amp; <em class="serif-italic">Pautas</em></h1>
+              <p>Encontre pautas reais do momento, reaproveite conteúdos longos e aprove os ângulos antes de gerar roteiros.</p>
             </div>
           </div>
 
-          <div class="card">
-            <div class="radar-controls">
-              <div class="form-group flex-1" style="margin-bottom:0;">
-                <label>Assunto específico no Google Notícias (opcional)</label>
-                <input type="text" id="radarQueryInput" class="input" placeholder="Ex: inteligência artificial, taxa selic, novela, saúde... ou deixe vazio" />
-              </div>
-              <div class="form-group radar-date-group" style="margin-bottom:0;">
-                <label>Período</label>
-                <select id="radarDateFilter" class="input">
-                  <option value="any">Qualquer data</option>
-                  <option value="1h">Última hora</option>
-                  <option value="24h">Últimas 24 horas</option>
-                  <option value="7d">Última semana</option>
-                  <option value="1y">Último ano</option>
-                </select>
-              </div>
-              <button id="searchTrendsBtn" class="btn btn-gradient btn-lg">
-                <span>🔍 Buscar Notícias &amp; Gerar 5 Conteúdos</span>
-              </button>
-            </div>
+          <div class="subtabs mb-16" id="radarMainSubtabs">
+            <button type="button" class="subtab active" data-subtab="radar-news">📰 Notícias &amp; X Trends</button>
+            <button type="button" class="subtab" data-subtab="radar-repurpose">♻️ Reaproveitar Conteúdo</button>
+            <button type="button" class="subtab" data-subtab="radar-swipe">🧲 Swipe File Viral</button>
           </div>
 
-          <div id="radarStatusBanner" class="info-banner hidden mt-12"></div>
-          <div id="radarResults" class="radar-grid"></div>
-          <div id="radarSources" class="sources-box hidden"></div>
-
-          <div class="subtabs mt-16" id="radarSourceSubtabs">
-            <button type="button" id="radarModeGoogleBtn" class="subtab active" data-radar-mode="google">📰 Portal Google News</button>
-            <button type="button" id="radarModeXBtn" class="subtab" data-radar-mode="x">𝕏 Trending Topics Brasil (3 dias)</button>
-          </div>
-
-          <!-- PORTAL GOOGLE NEWS POR CATEGORIAS + MULTISELEÇÃO -->
-          <div id="radarPortalSection" class="card portal-section mt-12">
-            <div class="portal-header">
-              <div>
-                <h3>📰 Portal <em class="serif-italic">Google News</em> (Ao Vivo)</h3>
-                <p class="muted-sm">Navegue pelas editorias oficiais do Google Notícias, filtre por período e marque quantas notícias quiser para transformar em roteiros.</p>
-              </div>
-              <div class="inline-controls">
-                <select id="radarPortalDateFilter" class="input input-compact" title="Filtrar período das notícias">
-                  <option value="any">Qualquer data</option>
-                  <option value="1h">Última hora</option>
-                  <option value="24h">Últimas 24 horas</option>
-                  <option value="7d">Última semana</option>
-                  <option value="1y">Último ano</option>
-                </select>
-                <button id="refreshPortalBtn" type="button" class="btn btn-secondary btn-sm">🔄 Atualizar Categoria</button>
-              </div>
-            </div>
-
-            <div class="portal-search-bar mt-12">
-              <input type="search" id="radarPortalSearchInput" class="input flex-1" placeholder="Pesquisar assunto específico no Portal Google News (ex: taxa selic, reforma, imóveis)..." />
-              <div class="inline-controls">
-                <button type="button" id="radarPortalSearchBtn" class="btn btn-primary btn-sm">🔍 Pesquisar no Portal</button>
-                <button type="button" id="clearPortalSearchBtn" class="btn btn-secondary btn-xs hidden" title="Limpar busca do portal">✕ Limpar</button>
-              </div>
-            </div>
-
-            <div id="radarCategoryTabs" class="portal-tabs mt-12"></div>
-            <div id="radarSubCategoryBar" class="portal-subtabs hidden mt-8"></div>
-
-            <div id="radarSelectionBar" class="portal-selection-bar mt-12">
-              <span id="radarSelectionCount" class="muted-sm">Selecione notícias abaixo para gerar roteiros extras</span>
-              <div class="inline-controls">
-                <button id="clearSelectedNewsBtn" type="button" class="btn btn-secondary btn-xs hidden">Limpar seleção</button>
-                <button id="generateSelectedNewsBtn" type="button" class="btn btn-gradient btn-sm" disabled>
-                  ✨ Gerar Conteúdos das Selecionadas
+          <!-- SUBTAB 1: NOTÍCIAS & X TRENDS -->
+          <div id="radar-news" class="subtab-panel active">
+            <div class="card">
+              <div class="radar-controls">
+                <div class="form-group flex-1" style="margin-bottom:0;">
+                  <label>Assunto específico no Google Notícias (opcional)</label>
+                  <input type="text" id="radarQueryInput" class="input" placeholder="Ex: inteligência artificial, reforma, mercado imobiliário... ou deixe vazio" />
+                </div>
+                <div class="form-group radar-date-group" style="margin-bottom:0;">
+                  <label>Período</label>
+                  <select id="radarDateFilter" class="input">
+                    <option value="any">Qualquer data</option>
+                    <option value="1h">Última hora</option>
+                    <option value="24h">Últimas 24 horas</option>
+                    <option value="7d">Última semana</option>
+                    <option value="1y">Último ano</option>
+                  </select>
+                </div>
+                <button id="searchTrendsBtn" class="btn btn-gradient btn-lg">
+                  <span>🔍 Buscar Notícias &amp; Gerar 5 Pautas</span>
                 </button>
               </div>
             </div>
 
-            <div id="radarPortalList" class="portal-news-grid mt-12"></div>
+            <div id="radarStatusBanner" class="info-banner hidden mt-12"></div>
+            <div id="radarResults" class="radar-grid"></div>
+            <div id="radarSources" class="sources-box hidden"></div>
+
+            <div class="subtabs mt-16" id="radarSourceSubtabs">
+              <button type="button" id="radarModeGoogleBtn" class="subtab active" data-radar-mode="google">📰 Portal Google News</button>
+              <button type="button" id="radarModeXBtn" class="subtab" data-radar-mode="x">𝕏 Trending Topics Brasil (3 dias)</button>
+            </div>
+
+            <!-- PORTAL GOOGLE NEWS POR CATEGORIAS + MULTISELEÇÃO PERSISTENTE -->
+            <div id="radarPortalSection" class="card portal-section mt-12">
+              <div class="portal-header">
+                <div>
+                  <h3>📰 Portal <em class="serif-italic">Google News</em> (Ao Vivo)</h3>
+                  <p class="muted-sm">Atualize todas as categorias de uma vez, navegue entre editorias e selecione notícias de várias categorias simultaneamente antes de gerar as pautas.</p>
+                </div>
+                <div class="inline-controls">
+                  <select id="radarPortalDateFilter" class="input input-compact" title="Filtrar período das notícias">
+                    <option value="any">Qualquer data</option>
+                    <option value="1h">Última hora</option>
+                    <option value="24h">Últimas 24 horas</option>
+                    <option value="7d">Última semana</option>
+                    <option value="1y">Último ano</option>
+                  </select>
+                  <button id="refreshPortalBtn" type="button" class="btn btn-secondary btn-sm">🔄 Atualizar</button>
+                </div>
+              </div>
+
+              <div class="portal-search-bar mt-12">
+                <input type="search" id="radarPortalSearchInput" class="input flex-1" placeholder="Pesquisar assunto específico no Portal Google News (ex: taxa selic, reforma, imóveis)..." />
+                <div class="inline-controls">
+                  <button type="button" id="radarPortalSearchBtn" class="btn btn-primary btn-sm">🔍 Pesquisar no Portal</button>
+                  <button type="button" id="clearPortalSearchBtn" class="btn btn-secondary btn-xs hidden" title="Limpar busca do portal">✕ Limpar</button>
+                </div>
+              </div>
+
+              <div id="radarCategoryTabs" class="portal-tabs mt-12"></div>
+              <div id="radarSubCategoryBar" class="portal-subtabs hidden mt-8"></div>
+
+              <div id="radarSelectionBar" class="portal-selection-bar mt-12">
+                <span id="radarSelectionCount" class="muted-sm">Selecione notícias abaixo (pode misturar categorias) para gerar pautas de aprovação</span>
+                <div class="inline-controls">
+                  <button id="clearSelectedNewsBtn" type="button" class="btn btn-secondary btn-xs hidden">Limpar seleção</button>
+                  <button id="generateSelectedNewsBtn" type="button" class="btn btn-gradient btn-sm" disabled>
+                    ✨ Gerar Conteúdos das Selecionadas
+                  </button>
+                </div>
+              </div>
+
+              <div id="radarPortalList" class="portal-news-grid mt-12"></div>
+            </div>
+
+            <!-- X (ANTIGO TWITTER) TRENDING TOPICS BRASIL (ÚLTIMOS 3 DIAS) -->
+            <div id="radarXSection" class="card portal-section mt-12 hidden">
+              <div class="portal-header">
+                <div>
+                  <h3>𝕏 Trending Topics <em class="serif-italic">Brasil</em> (Últimos 3 dias)</h3>
+                  <p class="muted-sm">Acompanhe os assuntos mais comentados no X no Brasil hoje, ontem e há 2 dias e selecione temas para gerar pautas instantâneas.</p>
+                </div>
+                <div class="inline-controls">
+                  <button id="refreshXTrendsBtn" type="button" class="btn btn-secondary btn-sm">🔄 Atualizar X Trends</button>
+                </div>
+              </div>
+
+              <div class="portal-search-bar mt-12">
+                <input type="search" id="radarXFilterInput" class="input flex-1" placeholder="Filtrar assunto, palavra ou #hashtag nos últimos 3 dias..." />
+              </div>
+
+              <div id="radarXDayTabs" class="portal-tabs mt-12"></div>
+              <div id="radarXMetaInfo" class="muted-xs mt-8"></div>
+
+              <div id="radarXSelectionBar" class="portal-selection-bar mt-12">
+                <span id="radarXSelectionCount" class="muted-sm">Selecione assuntos do X abaixo para gerar pautas</span>
+                <div class="inline-controls">
+                  <button id="clearSelectedXTrendsBtn" type="button" class="btn btn-secondary btn-xs hidden">Limpar seleção</button>
+                  <button id="generateSelectedXTrendsBtn" type="button" class="btn btn-gradient btn-sm" disabled>
+                    ✨ Gerar Pautas dos Trends Selecionados
+                  </button>
+                </div>
+              </div>
+
+              <div id="radarXTrendsList" class="portal-news-grid mt-12"></div>
+            </div>
           </div>
 
-          <!-- X (ANTIGO TWITTER) TRENDING TOPICS BRASIL (ÚLTIMOS 3 DIAS) -->
-          <div id="radarXSection" class="card portal-section mt-12 hidden">
-            <div class="portal-header">
-              <div>
-                <h3>𝕏 Trending Topics <em class="serif-italic">Brasil</em> (Últimos 3 dias)</h3>
-                <p class="muted-sm">Acompanhe os assuntos mais comentados no X no Brasil hoje, ontem e há 2 dias e selecione temas para gerar roteiros instantâneos.</p>
+          <!-- SUBTAB 2: REAPROVEITAR CONTEÚDO (IG-REPURPOSE) -->
+          <div id="radar-repurpose" class="subtab-panel">
+            <div class="card">
+              <h3>♻️ Reaproveitar Conteúdo Longo (YouTube, Podcast, Aula ou Texto)</h3>
+              <p class="muted-sm">Cole uma transcrição, resumo de aula, artigo ou áudio transcrito e extraia pautas de Reels e Carrosséis em 1 única chamada de API.</p>
+              <div class="form-group mt-12">
+                <label for="rep_rawText">Conteúdo ou Transcrição Original</label>
+                <textarea id="rep_rawText" class="input" rows="8" placeholder="Cole aqui o texto, transcrição do YouTube, roteiro de aula ou notas de atendimento..."></textarea>
               </div>
-              <div class="inline-controls">
-                <button id="refreshXTrendsBtn" type="button" class="btn btn-secondary btn-sm">🔄 Atualizar X Trends</button>
+              <button type="button" id="rep_generateBtn" class="btn btn-gradient">♻️ Extrair 5 Pautas de Reels &amp; Carrossel</button>
+              <div id="rep_resultsBox" class="radar-grid mt-16"></div>
+            </div>
+          </div>
+
+          <!-- SUBTAB 3: SWIPE FILE VIRAL (IG-VIRAL / 26 FÓRMULAS) -->
+          <div id="radar-swipe" class="subtab-panel">
+            <div class="grid-2">
+              <div class="card">
+                <h3>🧲 Salvar Referência no Swipe File (0 API)</h3>
+                <p class="muted-sm">Cole um gancho que funcionou no seu nicho. O motor local identifica qual das <strong>26 fórmulas</strong> foi usada e calcula o Hook Score.</p>
+                <div class="form-group mt-12">
+                  <label for="swipe_hookInput">Gancho / Primeira Frase do Vídeo de Referência</label>
+                  <textarea id="swipe_hookInput" class="input" rows="3" placeholder="Ex: 820 mil imóveis ficaram sem luz em SP e a maioria não aguenta 2 horas sem ar."></textarea>
+                </div>
+                <div class="grid-2-tight">
+                  <div class="form-group">
+                    <label for="swipe_sourceInput">Perfil / Link de Referência (opcional)</label>
+                    <input type="text" id="swipe_sourceInput" class="input" placeholder="Ex: @referencia ou link" />
+                  </div>
+                  <div class="form-group">
+                    <label for="swipe_notesInput">Por que funcionou?</label>
+                    <input type="text" id="swipe_notesInput" class="input" placeholder="Ex: contraste forte + dado real" />
+                  </div>
+                </div>
+                <button type="button" id="swipe_analyzeSaveBtn" class="btn btn-primary">🧲 Classificar &amp; Salvar no Swipe File</button>
+                <div id="swipe_previewBox" class="sub-card hidden mt-12"></div>
+              </div>
+
+              <div class="card">
+                <h3>📌 Meu Swipe File Salvo</h3>
+                <p class="muted-sm mb-12">Clique em <strong>Usar no Estúdio</strong> para adaptar qualquer fórmula para a sua pauta.</p>
+                <div id="swipe_list" class="swipe-list"></div>
               </div>
             </div>
-
-            <div class="portal-search-bar mt-12">
-              <input type="search" id="radarXFilterInput" class="input flex-1" placeholder="Filtrar assunto, palavra ou #hashtag nos últimos 3 dias..." />
-            </div>
-
-            <div id="radarXDayTabs" class="portal-tabs mt-12"></div>
-            <div id="radarXMetaInfo" class="muted-xs mt-8"></div>
-
-            <div id="radarXSelectionBar" class="portal-selection-bar mt-12">
-              <span id="radarXSelectionCount" class="muted-sm">Selecione assuntos do X abaixo para gerar roteiros</span>
-              <div class="inline-controls">
-                <button id="clearSelectedXTrendsBtn" type="button" class="btn btn-secondary btn-xs hidden">Limpar seleção</button>
-                <button id="generateSelectedXTrendsBtn" type="button" class="btn btn-gradient btn-sm" disabled>
-                  ✨ Gerar Roteiros dos Trends Selecionados
-                </button>
-              </div>
-            </div>
-
-            <div id="radarXTrendsList" class="portal-news-grid mt-12"></div>
           </div>
         </section>
 
         <!-- =========================================================
-             TAB 3: FÁBRICA DE SÉRIES & ROTEIROS (FLUXO INTUITIVO EM 3 PASSOS)
+             TAB 2: ESTÚDIO TUDO-EM-1 (FÁBRICA + CLUBE IA + TELEPROMPTER + CAPA + CARROSSEL + ENGAJAMENTO)
              ========================================================= -->
         <section id="tab-factory" class="tab-panel active">
           <div class="section-header">
             <div>
-              <h1>Fábrica de <em class="serif-italic">Roteiros</em></h1>
-              <p>Siga os 3 passos à esquerda para gerar o pacote completo: Headline, Roteiro, Capa 9:16, Legenda e Prompt de Edição.</p>
+              <h1>Estúdio <em class="serif-italic">Tudo-em-1</em></h1>
+              <p>Gere o pacote completo já auditado pelo Clube IA (Versão B PT-BR), humanize, crie a capa 9:16, carrossel, legenda e grave no Teleprompter.</p>
             </div>
             <div class="header-actions">
               <button id="newEpisodeBlankBtn" class="btn btn-secondary">✨ Limpar / Novo</button>
@@ -405,7 +298,7 @@
             <div class="context-bar-info">
               <span class="badge-pill">Criando para</span>
               <strong id="factoryCreatorContextName">Criador Principal</strong>
-              <span class="muted-sm" id="factoryCreatorContextNiche">Nutrição Comportamental</span>
+              <span class="muted-sm" id="factoryCreatorContextNiche">Nicho</span>
             </div>
             <div class="inline-controls">
               <button type="button" id="factoryQuickFillDnaBtn" class="btn btn-secondary btn-sm">⚡ Preencher Rápido (Criador)</button>
@@ -427,7 +320,7 @@
                 </div>
 
                 <div id="trendSeriesNotice" class="info-banner mt-8 hidden">
-                  📌 <strong>Tema vindo do Radar de Trends (notícia anexada):</strong> gere agora mesmo <strong>sem pasta definida</strong> ou escolha livremente uma <strong>Pasta</strong> e o <strong>Nº da Parte</strong> abaixo.
+                  📌 <strong>Tema vindo do Radar (notícia anexada):</strong> gere agora mesmo <strong>sem pasta definida</strong> ou escolha uma <strong>Pasta</strong> e o <strong>Nº da Parte</strong> abaixo.
                 </div>
 
                 <div class="form-group mt-8">
@@ -438,13 +331,12 @@
                   </div>
                 </div>
 
-                <!-- QUICK SERIES PARTS NAVIGATOR -->
                 <div id="seriesPartsStrip" class="parts-strip"></div>
 
                 <div id="newSeriesBox" class="sub-card hidden">
                   <div class="form-group">
                     <label>Nome da Nova Série</label>
-                    <input type="text" id="ns_name" class="input" placeholder='Ex: "Como treinar sem academia"' />
+                    <input type="text" id="ns_name" class="input" placeholder='Ex: "Como reformar sem dor de cabeça"' />
                   </div>
                   <div class="form-group">
                     <label>Modelo Base</label>
@@ -480,7 +372,6 @@
                   </div>
                 </div>
 
-                <!-- QUICK FILL BOX FOR EPISODE -->
                 <div class="sub-card mt-8 qf-box">
                   <div class="label-between" style="margin-bottom:8px;">
                     <span class="muted-xs" style="font-weight:700;text-transform:uppercase;letter-spacing:0.04em;">⚡ Preenchimento Rápido</span>
@@ -515,7 +406,7 @@
                 <div id="f_sourceNewsCard" class="sub-card attached-news-card mt-8">
                   <label>📰 Notícia de Referência para a IA (opcional / Radar)</label>
                   <div class="inline-controls">
-                    <input type="url" id="f_sourceNewsUrl" class="input flex-1" placeholder="Cole o link da notícia ou envie pelo Radar de Trends..." />
+                    <input type="url" id="f_sourceNewsUrl" class="input flex-1" placeholder="Cole o link da notícia ou envie pelo Radar..." />
                     <a id="f_sourceNewsOpenLink" class="btn btn-secondary btn-xs hidden" href="#" target="_blank" rel="noopener noreferrer">↗ Abrir</a>
                     <button type="button" id="clearSourceNewsBtn" class="btn btn-secondary btn-xs hidden" title="Remover notícia anexada">✕</button>
                   </div>
@@ -524,14 +415,23 @@
 
                 <div class="form-group">
                   <label>Tema / Situação Específica deste Episódio</label>
-                  <textarea id="f_topic" class="input" rows="2" placeholder="Ex: A mulher que passa o dia sem comer e ataca a geladeira à noite..."></textarea>
+                  <textarea id="f_topic" class="input" rows="2" placeholder="Ex: A pessoa que reforma sem projeto executivo e gasta o dobro..."></textarea>
                   <div class="inline-controls mt-6">
                     <button type="button" id="suggestIdeasBtn" class="btn btn-secondary btn-sm">💡 5 Ideias IA</button>
-                    <button type="button" id="pickViralHookBtn" class="btn btn-secondary btn-sm">🪝 Gancho Viral</button>
+                    <button type="button" id="pickViralHookBtn" class="btn btn-secondary btn-sm">🪝 26 Fórmulas de Gancho</button>
                   </div>
                 </div>
 
                 <div id="ideasSuggestionBox" class="ideas-box hidden"></div>
+
+                <!-- BIBLIOTECA INTERATIVA DAS 26 FÓRMULAS DE GANCHO (IG-REEL PT-BR) -->
+                <div id="hookPickerBox" class="sub-card hidden">
+                  <div class="label-between mb-6">
+                    <strong style="font-size:0.82rem;">🪝 26 Fórmulas de Gancho (Inspiração PT-BR)</strong>
+                    <button type="button" id="closeHookPickerBtn" class="btn btn-secondary btn-xs">✕</button>
+                  </div>
+                  <div id="hookFormulaList" class="hook-formula-list"></div>
+                </div>
 
                 <div class="grid-2-tight">
                   <div class="form-group">
@@ -548,7 +448,7 @@
                   <summary>📋 Dor, Orientação &amp; Desejo deste Episódio (Editável)</summary>
                   <div class="form-group mt-8">
                     <label>1. Dor / Problema específico deste vídeo</label>
-                    <input type="text" id="f_qProblem" class="input" placeholder="Ex: Sente dor nas costas ao acordar..." />
+                    <input type="text" id="f_qProblem" class="input" placeholder="Ex: Estoura o orçamento da reforma na metade da obra..." />
                   </div>
                   <div class="form-group">
                     <label>2. Única orientação prática que a pessoa aprende</label>
@@ -562,29 +462,30 @@
 
                 <div class="form-group mt-12">
                   <label for="f_customInstructions">📝 Instruções Personalizadas para a IA (opcional)</label>
-                  <textarea id="f_customInstructions" class="input" rows="3" placeholder="Ex: Use tom mais provocativo, inclua um exemplo prático real, evite falar de preço, finalize pedindo comentário com a palavra GUIA..."></textarea>
-                  <div class="muted-xs mt-6">Orientações livres aplicadas apenas nesta geração — não altera o DNA principal do criador.</div>
+                  <textarea id="f_customInstructions" class="input" rows="3" placeholder="Ex: Use tom mais direto e irônico, dê um exemplo de apartamento de 70m², finalize com palavra-chave VÉRTICE..."></textarea>
+                  <div class="muted-xs mt-6">Orientações livres aplicadas apenas nesta geração, sem alterar o DNA principal.</div>
                 </div>
               </div>
 
               <!-- STEP 3 -->
               <div class="step-section step-section-last">
                 <button type="button" id="generateEpisodeBtn" class="btn btn-gradient btn-block btn-lg">
-                  ⚡ Gerar Pacote Completo
+                  ⚡ Gerar Pacote Completo (Roteiro + Clube IA)
                 </button>
               </div>
             </div>
 
-            <!-- RIGHT: GENERATED PACKAGE -->
+            <!-- RIGHT: UNIFIED STUDIO OUTPUT (5 SUBTABS) -->
             <div class="factory-output card">
-              <div class="subtabs">
-                <button class="subtab active" data-subtab="out-script">Roteiro &amp; Headlines</button>
-                <button class="subtab" data-subtab="out-cover">Capa 9:16</button>
-                <button class="subtab" data-subtab="out-caption">Legenda do Post</button>
-                <button class="subtab" data-subtab="out-edit">Prompt Edição IA</button>
+              <div class="subtabs" id="studioOutputSubtabs">
+                <button class="subtab active" data-subtab="out-script">📝 Roteiro, Clube &amp; Teleprompter</button>
+                <button class="subtab" data-subtab="out-cover">🎨 Capa 9:16</button>
+                <button class="subtab" data-subtab="out-caption">✍️ Legenda &amp; Edição</button>
+                <button class="subtab" data-subtab="out-carousel">🎠 Carrossel &amp; Stories</button>
+                <button class="subtab" data-subtab="out-engage">💬 Engajamento</button>
               </div>
 
-              <!-- SUBTAB 1: ROTEIRO & HEADLINES -->
+              <!-- SUBTAB 1: ROTEIRO, HUMANIZADOR, CLUBE IA & TELEPROMPTER -->
               <div id="out-script" class="subtab-panel active">
                 <div class="grid-2-tight">
                   <div class="form-group">
@@ -604,31 +505,144 @@
                 </div>
 
                 <div class="form-group">
-                  <label>Texto Fixo na Tela (Acima da cabeça nos 2 primeiros segundos)</label>
+                  <div class="label-between">
+                    <label>Texto Fixo na Tela (Zona segura 1080×1920: y=230 a 1440)</label>
+                    <span id="onScreenSafeHint" class="muted-xs">0 palavras</span>
+                  </div>
                   <div class="inline-controls">
-                    <input type="text" id="o_onScreenText" class="input flex-1" placeholder="Nome da série + Parte X" />
+                    <input type="text" id="o_onScreenText" class="input flex-1" placeholder="Texto curto acima da cabeça (até ~6 palavras)" />
                     <button class="btn btn-secondary btn-sm copy-btn" data-copy="o_onScreenText">Copiar</button>
                   </div>
                 </div>
 
                 <div class="form-group">
-                  <label>3 Opções de Headline Viral (Clique para aplicar na Capa 9:16)</label>
+                  <div class="label-between">
+                    <label>3 Opções de Headline Viral (Clique para aplicar na Capa 9:16)</label>
+                    <span id="headlineHookScoreBadge" class="badge-pill">Hook Score: --</span>
+                  </div>
                   <div id="headlinesChips" class="headline-chips"></div>
                   <input type="text" id="o_selectedHeadline" class="input mt-6" placeholder="Headline selecionada para a capa..." />
                 </div>
 
                 <div class="form-group">
                   <div class="label-between">
-                    <label>Roteiro Completo (Sem "oi gente")</label>
-                    <span id="scriptTimerBadge" class="badge-pill">~0 palavras • ~0s</span>
+                    <label>Roteiro Completo (Versão B · Fala Corrida PT-BR)</label>
+                    <div class="inline-controls">
+                      <span id="scriptTimerBadge" class="badge-pill">~0 palavras • ~0s</span>
+                      <span id="humanScoreBadge" class="badge-pill">Humano: --</span>
+                    </div>
                   </div>
-                  <textarea id="o_script" class="input script-editor" rows="13" placeholder="Seu roteiro completo aparecerá aqui..."></textarea>
+                  <textarea id="o_script" class="input script-editor" rows="12" placeholder="Seu roteiro completo em fala corrida natural aparecerá aqui..."></textarea>
+                  <div id="beatTimerSummary" class="muted-xs mt-6"></div>
+                  <div id="humanScoreDetails" class="muted-xs mt-6"></div>
                 </div>
 
                 <div class="output-actions">
-                  <button class="btn btn-secondary btn-sm copy-btn" data-copy="o_script">📋 Copiar Roteiro</button>
-                  <button id="sendToTeleprompterBtn" class="btn btn-secondary btn-sm">🎥 Abrir no Teleprompter</button>
-                  <button id="sendToClubBtn" class="btn btn-secondary btn-sm">🔍 Analisar no Clube IA</button>
+                  <button type="button" class="btn btn-secondary btn-sm copy-btn" data-copy="o_script">📋 Copiar Roteiro</button>
+                  <button type="button" id="copyTeleprompterBtn" class="btn btn-secondary btn-sm">🎤 Copiar Limpo (Teleprompter)</button>
+                  <button type="button" id="humanizeScriptBtn" class="btn btn-secondary btn-sm">🧹 Humanizar PT-BR (0 API)</button>
+                  <button type="button" id="sendToTeleprompterBtn" class="btn btn-secondary btn-sm">🎥 Carregar no Teleprompter</button>
+                  <button type="button" id="sendToClubBtn" class="btn btn-secondary btn-sm">🔍 Re-analisar no Clube IA</button>
+                </div>
+
+                <!-- CLUBE IA INTEGRADO + TELEPROMPTER -->
+                <div class="grid-2 mt-16">
+                  <div id="clubAnalysisCard" class="sub-card" style="margin-bottom:0;">
+                    <div class="label-between mb-8">
+                      <h4 style="margin:0;">🔍 Clube de Análise IA (Meta ≥ 85%)</h4>
+                      <button type="button" id="loadLastEpisodeClubBtn" class="btn btn-secondary btn-xs">📥 Puxar do Roteiro</button>
+                    </div>
+                    <textarea id="club_scriptInput" class="input" rows="5" placeholder="Cole qualquer roteiro ou use o botão acima para puxar o roteiro atual..."></textarea>
+                    <div class="inline-controls mt-8">
+                      <button type="button" id="runClubAnalysisBtn" class="btn btn-gradient btn-sm">🔎 Auditar Roteiro</button>
+                    </div>
+
+                    <div id="clubResultBox" class="club-results hidden mt-12">
+                      <div class="score-banner">
+                        <div class="score-circle" id="clubScoreValue">0%</div>
+                        <div>
+                          <div id="clubScoreBadge" class="badge-pill">Filtro 70%</div>
+                          <p id="clubVerdict" class="mt-6"></p>
+                        </div>
+                      </div>
+                      <div class="analysis-block keep">
+                        <strong>✓ O que manter</strong>
+                        <ul id="clubKeepList"></ul>
+                      </div>
+                      <div class="analysis-block adjust">
+                        <strong>↻ O que ajustar</strong>
+                        <ul id="clubAdjustList"></ul>
+                      </div>
+                      <div class="analysis-block blocker">
+                        <strong>✗ Travas encontradas</strong>
+                        <ul id="clubBlockerList"></ul>
+                      </div>
+
+                      <div id="clubDiffBox" class="club-diff-box hidden mt-12">
+                        <div class="label-between mb-12">
+                          <div>
+                            <strong style="font-size:0.86rem;">⚖️ Antes × Depois</strong>
+                            <div class="muted-xs">Revise o que foi <span class="diff-legend-del">removido</span> e <span class="diff-legend-add">adicionado</span>.</div>
+                          </div>
+                          <button type="button" id="toggleEditAfterBtn" class="btn btn-secondary btn-xs">✏️ Editar final</button>
+                        </div>
+
+                        <div class="club-diff-grid">
+                          <div class="diff-card">
+                            <div class="label-between">
+                              <span class="diff-label diff-label-before">Antes</span>
+                              <span id="clubBeforeStats" class="muted-xs"></span>
+                            </div>
+                            <div id="clubBeforeView" class="diff-pane diff-before"></div>
+                          </div>
+
+                          <div class="diff-card">
+                            <div class="label-between">
+                              <span class="diff-label diff-label-after">Depois</span>
+                              <span id="clubAfterStats" class="muted-xs"></span>
+                            </div>
+                            <div id="clubAfterView" class="diff-pane diff-after"></div>
+                            <textarea id="clubAfterTextarea" class="input hidden mt-8" rows="7"></textarea>
+                          </div>
+                        </div>
+
+                        <div class="inline-controls mt-12">
+                          <button type="button" id="applyClubFixBtn" class="btn btn-primary btn-sm flex-1">✅ Aprovar e Aplicar</button>
+                          <button type="button" id="discardClubFixBtn" class="btn btn-secondary btn-sm">↩️ Manter Original</button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div id="teleprompterCard" class="sub-card" style="margin-bottom:0;">
+                    <h4 style="margin:0 0 6px;">🎥 Teleprompter (Fala Limpa)</h4>
+                    <p class="muted-xs">Texto já limpo sem colchetes. Posicione próximo à câmera.</p>
+                    <div class="tp-controls">
+                      <button type="button" id="tpPlayBtn" class="btn btn-primary btn-xs">▶ Rolar</button>
+                      <button type="button" id="tpResetBtn" class="btn btn-secondary btn-xs">↺ Topo</button>
+                      <button type="button" id="tpFullscreenBtn" class="btn btn-gradient btn-xs">⛶ Tela Cheia</button>
+                    </div>
+                    <div class="tp-sliders">
+                      <label>Vel: <span id="tpSpeedVal">2</span>
+                        <input type="range" id="tpSpeed" min="1" max="8" step="0.5" value="2" />
+                      </label>
+                      <label>Fonte: <span id="tpSizeVal">28</span>px
+                        <input type="range" id="tpFontSize" min="18" max="54" step="2" value="28" />
+                      </label>
+                      <label class="checkbox-row">
+                        <input type="checkbox" id="tpMirror" />
+                        <span>Espelhar</span>
+                      </label>
+                    </div>
+                    <div id="tpViewport" class="tp-viewport" style="height:220px;">
+                      <div class="tp-guide-line"></div>
+                      <div id="tpContent" class="tp-content">Gere ou carregue um roteiro para ler no Teleprompter...</div>
+                    </div>
+                    <details class="checklist-box mt-8">
+                      <summary style="cursor:pointer;font-weight:700;">✅ Checklist Pré-Gravação</summary>
+                      <div id="preRecordChecklist"></div>
+                    </details>
+                  </div>
                 </div>
               </div>
 
@@ -681,7 +695,7 @@
                         </div>
                       </div>
                       <div id="cov_selectionEmptyHint" class="muted-xs mt-6">
-                        Dica: clique em qualquer palavra acima (ex: <em>PERDENDO</em>) ou arraste para selecionar um trecho e aplicar cor, negrito, itálico, tamanho maior e contorno exclusivo.
+                        Dica: clique em qualquer palavra acima ou arraste para selecionar um trecho e aplicar cor, negrito, itálico, tamanho maior e contorno exclusivo.
                       </div>
                       <div id="cov_spansSummaryBar" class="inline-controls mt-8 hidden">
                         <span id="cov_spansCountLabel" class="muted-xs"></span>
@@ -819,184 +833,344 @@
                 </div>
               </div>
 
-              <!-- SUBTAB 3: LEGENDA DO POST -->
+              <!-- SUBTAB 3: LEGENDA (LINTER PT-BR) & PROMPT DE EDIÇÃO -->
               <div id="out-caption" class="subtab-panel">
                 <div class="form-group">
                   <div class="label-between">
-                    <label>Legenda Estratégica Pronta</label>
-                    <button class="btn btn-secondary btn-sm copy-btn" data-copy="o_caption">📋 Copiar Legenda</button>
+                    <label>Legenda Estratégica Pronta (Padrão PT-BR)</label>
+                    <button type="button" class="btn btn-secondary btn-sm copy-btn" data-copy="o_caption">📋 Copiar Legenda</button>
                   </div>
-                  <textarea id="o_caption" class="input" rows="14" placeholder="A legenda estratégica com gancho, valor e CTA aparecerá aqui..."></textarea>
+                  <textarea id="o_caption" class="input" rows="8" placeholder="Legenda com 1ª linha até 125 chars, termos de busca orgânica, 1 CTA e 3 a 5 hashtags específicas..."></textarea>
                 </div>
-                <div class="tip-box">
-                  💡 <strong>Dica do Código Viral:</strong> Responda todos os comentários na <strong>primeira hora</strong> após postar sempre finalizando sua resposta com uma <strong>PERGUNTA</strong> para multiplicar o alcance.
-                </div>
-              </div>
 
-              <!-- SUBTAB 4: PROMPT DE EDIÇÃO IA -->
-              <div id="out-edit" class="subtab-panel">
-                <div class="form-group">
+                <!-- LINTER IG-CAPTION PT-BR (0 API) -->
+                <div class="sub-card">
+                  <div class="label-between mb-8">
+                    <strong>🔎 Validador de Legenda PT-BR (0 API)</strong>
+                    <div id="cap_lintBadges" class="inline-controls"></div>
+                  </div>
+                  <div class="grid-2-tight">
+                    <div class="form-group">
+                      <label for="cap_jobSelect">Papel da Legenda</label>
+                      <select id="cap_jobSelect" class="input">
+                        <option value="A">Job A: Reels (vídeo já faz o gancho)</option>
+                        <option value="B">Job B: Carrossel / Post (1ª linha é o gancho)</option>
+                      </select>
+                    </div>
+                    <div class="form-group">
+                      <label for="cap_keywordsInput">Termos de Busca SEO (separados por vírgula)</label>
+                      <input type="text" id="cap_keywordsInput" class="input" placeholder="Ex: reforma apartamento, projeto de interiores" />
+                    </div>
+                  </div>
+                  <div class="caption-preview-125">
+                    <div class="muted-xs" style="font-weight:700;">Prévia visível no Feed antes do "... mais" (125 caracteres):</div>
+                    <div id="cap_preview125" class="caption-preview-text mt-6"></div>
+                  </div>
+                  <div id="cap_lintIssues" class="mt-8"></div>
+
+                  <div class="grid-2-tight mt-12">
+                    <div class="form-group" style="margin-bottom:0;">
+                      <label for="cap_firstCommentInput">1º Comentário (se precisar de link)</label>
+                      <input type="text" id="cap_firstCommentInput" class="input" placeholder="Ex: Link e detalhes completos no nosso perfil..." />
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                      <label for="cap_altTextInput">Texto Alternativo (Alt Text)</label>
+                      <input type="text" id="cap_altTextInput" class="input" placeholder="Descrição objetiva da imagem/capa..." />
+                    </div>
+                  </div>
+                </div>
+
+                <div class="form-group mt-12">
                   <div class="label-between">
-                    <label>Prompt de Direção &amp; Edição com IA (CapCut AI / Editores)</label>
-                    <button class="btn btn-secondary btn-sm copy-btn" data-copy="o_editingPrompt">📋 Copiar Prompt de Edição</button>
+                    <label>Prompt de Direção &amp; Edição com IA (Zona segura 1080×1920: y=230..1440)</label>
+                    <button type="button" class="btn btn-secondary btn-sm copy-btn" data-copy="o_editingPrompt">📋 Copiar Prompt de Edição</button>
                   </div>
-                  <textarea id="o_editingPrompt" class="input" rows="14" placeholder="Instruções detalhadas segundo a segundo para edição com IA..."></textarea>
-                </div>
-                <div class="tip-box">
-                  ✂️ <strong>Regra 3 em 1 (Código Viral):</strong> Ao postar no Instagram, TikTok e Shorts, baixe sem marca d'água e faça um micro-corte ou ajuste para quebrar os metadados entre plataformas.
+                  <textarea id="o_editingPrompt" class="input" rows="8" placeholder="Instruções detalhadas segundo a segundo para edição com IA..."></textarea>
                 </div>
               </div>
-            </div>
-          </div>
-        </section>
 
-        <!-- =========================================================
-             TAB 4: CLUBE DE ANÁLISE IA & TELEPROMPTER
-             ========================================================= -->
-        <section id="tab-club" class="tab-panel">
-          <div class="section-header">
-            <div>
-              <h1>Clube IA &amp; <em class="serif-italic">Teleprompter</em></h1>
-              <p>Avalie qualquer roteiro antes de gravar (Filtro 70% + Extra 3) e grave olhando direto na altura da câmera.</p>
-            </div>
-          </div>
-
-          <div class="grid-2">
-            <!-- CLUBE DE ANÁLISE -->
-            <div class="card">
-              <h3>🔍 Clube de Análise de Reels IA</h3>
-              <div class="form-group">
-                <label>Cole ou edite seu roteiro aqui para avaliação</label>
-                <textarea id="club_scriptInput" class="input" rows="9" placeholder="Cole qualquer roteiro ou traga direto da Fábrica de Roteiros..."></textarea>
-              </div>
-              <div class="inline-controls">
-                <button id="runClubAnalysisBtn" class="btn btn-gradient">🔎 Analisar Roteiro</button>
-                <button id="loadLastEpisodeClubBtn" class="btn btn-secondary">📥 Puxar da Fábrica</button>
-              </div>
-
-              <div id="clubResultBox" class="club-results hidden mt-12">
-                <div class="score-banner">
-                  <div class="score-circle" id="clubScoreValue">0%</div>
-                  <div>
-                    <div id="clubScoreBadge" class="badge-pill">Filtro 70%</div>
-                    <p id="clubVerdict" class="mt-6"></p>
-                  </div>
-                </div>
-                <div class="analysis-block keep">
-                  <strong>✓ O que manter</strong>
-                  <ul id="clubKeepList"></ul>
-                </div>
-                <div class="analysis-block adjust">
-                  <strong>↻ O que ajustar</strong>
-                  <ul id="clubAdjustList"></ul>
-                </div>
-                <div class="analysis-block blocker">
-                  <strong>✗ O que está impedindo de crescer</strong>
-                  <ul id="clubBlockerList"></ul>
-                </div>
-
-                <!-- BEFORE vs AFTER DIFF & APPROVAL -->
-                <div id="clubDiffBox" class="club-diff-box mt-12">
-                  <div class="label-between mb-12">
+              <!-- SUBTAB 4: CARROSSEL 1080x1350 & STORIES DO DIA -->
+              <div id="out-carousel" class="subtab-panel">
+                <div class="sub-card">
+                  <div class="label-between mb-8">
                     <div>
-                      <strong style="font-size:0.9rem;">⚖️ Comparativo Antes × Depois</strong>
-                      <div class="muted-xs">Revise o que foi removido (<span class="diff-legend-del">riscado</span>) e adicionado (<span class="diff-legend-add">destacado</span>) antes de aprovar.</div>
+                      <h4 style="margin:0;">🎠 Construtor de Carrossel (1080×1350 · PNG)</h4>
+                      <span class="muted-xs">Transforme o roteiro atual ou um tema novo em slides prontos para subir no Instagram.</span>
                     </div>
-                    <button type="button" id="toggleEditAfterBtn" class="btn btn-secondary btn-sm">✏️ Editar texto final</button>
+                    <select id="car_themeSelect" class="input input-compact">
+                      <option value="light">Tema Claro (Apple)</option>
+                      <option value="dark">Tema Escuro (Apple)</option>
+                    </select>
                   </div>
-
-                  <div class="club-diff-grid">
-                    <div class="diff-card">
-                      <div class="label-between">
-                        <span class="diff-label diff-label-before">Antes (Original)</span>
-                        <span id="clubBeforeStats" class="muted-xs"></span>
-                      </div>
-                      <div id="clubBeforeView" class="diff-pane diff-before"></div>
+                  <div class="grid-2-tight">
+                    <div class="form-group">
+                      <label for="car_topicInput">Tema do Carrossel</label>
+                      <input type="text" id="car_topicInput" class="input" placeholder="Ex: 5 erros ao aprovar marcenaria antes da obra..." />
                     </div>
-
-                    <div class="diff-card">
-                      <div class="label-between">
-                        <span class="diff-label diff-label-after">Depois (Otimizado)</span>
-                        <span id="clubAfterStats" class="muted-xs"></span>
-                      </div>
-                      <div id="clubAfterView" class="diff-pane diff-after"></div>
-                      <textarea id="clubAfterTextarea" class="input hidden mt-8" rows="9"></textarea>
+                    <div class="form-group">
+                      <label for="car_slideCount">Qtd. de Slides</label>
+                      <select id="car_slideCount" class="input">
+                        <option value="5">5 slides</option>
+                        <option value="6" selected>6 slides</option>
+                        <option value="8">8 slides</option>
+                      </select>
                     </div>
                   </div>
-
-                  <div class="inline-controls mt-12">
-                    <button type="button" id="applyClubFixBtn" class="btn btn-primary flex-1">✅ Aprovar e Aplicar Versão Otimizada</button>
-                    <button type="button" id="discardClubFixBtn" class="btn btn-secondary">↩️ Manter Original</button>
+                  <div class="inline-controls">
+                    <button type="button" id="car_useCurrentScriptBtn" class="btn btn-secondary btn-sm">📥 Puxar Tema do Roteiro</button>
+                    <button type="button" id="car_generateBtn" class="btn btn-gradient btn-sm">✨ Gerar Carrossel</button>
+                    <button type="button" id="car_downloadAllBtn" class="btn btn-primary btn-sm hidden">⬇️ Baixar Todos os PNGs (1080×1350)</button>
                   </div>
+
+                  <div class="carousel-builder-grid mt-12">
+                    <div id="car_slidesList" class="carousel-slides-list">
+                      <div class="muted-sm">Clique em <strong>✨ Gerar Carrossel</strong> para criar os slides editáveis.</div>
+                    </div>
+                    <div class="carousel-preview-wrap">
+                      <canvas id="car_canvas" class="carousel-canvas"></canvas>
+                    </div>
+                  </div>
+                  <div id="car_captionBox" class="sub-card hidden mt-12"></div>
+                </div>
+
+                <div class="sub-card mt-12">
+                  <h4 style="margin:0 0 6px;">📱 Stories do Dia (Sequência + Stickers + DM)</h4>
+                  <div class="grid-2-tight">
+                    <div class="form-group">
+                      <label for="st_goalInput">Objetivo dos Stories Hoje</label>
+                      <select id="st_goalInput" class="input">
+                        <option value="Conexão + Direct">Conexão + Puxar Direct</option>
+                        <option value="Aquecimento de Oferta">Aquecimento para Produto / Consultoria</option>
+                        <option value="Bastidor + Autoridade">Bastidor Técnico + Autoridade</option>
+                      </select>
+                    </div>
+                    <div class="form-group">
+                      <label for="st_topicInput">Assunto / Gancho de Hoje</label>
+                      <input type="text" id="st_topicInput" class="input" placeholder="Ex: Visita de obra hoje cedo ou tema do Reels..." />
+                    </div>
+                  </div>
+                  <button type="button" id="st_generateBtn" class="btn btn-gradient btn-sm">📱 Gerar Sequência de Stories</button>
+                  <div id="st_framesList" class="stories-list mt-12"></div>
                 </div>
               </div>
-            </div>
 
-            <!-- TELEPROMPTER & CHECKLIST -->
-            <div class="card">
-              <h3>🎥 Modo Teleprompter</h3>
-              <p class="muted-sm">Posicione o texto bem no topo da tela perto da lente para manter contato visual natural.</p>
-
-              <div class="tp-controls">
-                <button id="tpPlayBtn" class="btn btn-primary">▶ Iniciar Rolagem</button>
-                <button id="tpResetBtn" class="btn btn-secondary">↺ Reiniciar</button>
-                <button id="tpFullscreenBtn" class="btn btn-gradient">⛶ Tela Cheia</button>
-              </div>
-
-              <div class="tp-sliders">
-                <label>Velocidade: <span id="tpSpeedVal">2</span>
-                  <input type="range" id="tpSpeed" min="1" max="8" step="0.5" value="2" />
-                </label>
-                <label>Tamanho Fonte: <span id="tpSizeVal">28</span>px
-                  <input type="range" id="tpFontSize" min="18" max="54" step="2" value="28" />
-                </label>
-                <label class="checkbox-row">
-                  <input type="checkbox" id="tpMirror" />
-                  <span>Espelhar Texto</span>
-                </label>
-              </div>
-
-              <div id="tpViewport" class="tp-viewport">
-                <div class="tp-guide-line"></div>
-                <div id="tpContent" class="tp-content">Carregue um roteiro da Fábrica ou escreva no campo ao lado para ler no Teleprompter...</div>
-              </div>
-
-              <div class="checklist-box mt-12">
-                <h4>✅ Checklist Pré-Gravação</h4>
-                <div id="preRecordChecklist"></div>
+              <!-- SUBTAB 5: ENGAJAMENTO (COMENTAR, RESPONDER & DIRECT) -->
+              <div id="out-engage" class="subtab-panel">
+                <div class="sub-card">
+                  <h4 style="margin:0 0 6px;">💬 Central de Engajamento Humanizado (PT-BR)</h4>
+                  <p class="muted-sm">Escreva comentários, respostas aos seguidores e mensagens de Direct no seu tom de voz, sem parecer robô.</p>
+                  <div class="form-group mt-12">
+                    <label for="eng_modeSelect">Tipo de Mensagem</label>
+                    <select id="eng_modeSelect" class="input">
+                      <option value="comment">💬 Comentar no post/Reels de outra pessoa</option>
+                      <option value="reply">↩️ Responder comentário no meu post (dúvida/crítica/lead)</option>
+                      <option value="dm">✉️ Mensagem no Direct / DM (entrega, abordagem ou follow-up)</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="eng_contextInput">Cole o post, comentário ou contexto da conversa</label>
+                    <textarea id="eng_contextInput" class="input" rows="4" placeholder="Ex: Seguidor comentou 'Achei caro demais contratar projeto antes da obra'..."></textarea>
+                  </div>
+                  <button type="button" id="eng_generateBtn" class="btn btn-gradient">✨ Gerar 3 Opções Humanizadas</button>
+                  <div id="eng_resultsList" class="engage-results-list mt-12"></div>
+                </div>
               </div>
             </div>
           </div>
         </section>
 
         <!-- =========================================================
-             TAB 5: PASTAS DE SÉRIES, HISTÓRICO & CATÁLOGO 33 PROFISSÕES
+             TAB 3: BIBLIOTECA, DNA & CRESCIMENTO
              ========================================================= -->
         <section id="tab-library" class="tab-panel">
           <div class="section-header">
             <div>
-              <h1>Pastas &amp; <em class="serif-italic">33 Nichos</em></h1>
-              <p>Acompanhe cada série rumo às <strong>15 partes de consistência</strong> e explore todas as <strong>33 profissões (165 ideias)</strong>.</p>
+              <h1>Biblioteca, DNA &amp; <em class="serif-italic">Crescimento</em></h1>
+              <p>Pastas de séries, perfis de criador, planejador semanal, catálogo de 33 profissões e auditoria do perfil Instagram.</p>
             </div>
           </div>
 
-          <div class="subtabs mb-16">
-            <button class="subtab active" data-subtab="lib-folders">📂 Minhas Pastas de Séries</button>
-            <button class="subtab" data-subtab="lib-unfiled">📝 Sem Pasta Definida <span id="unfiledCountBadge" class="badge-pill" style="margin-left:4px;">0</span></button>
-            <button class="subtab" data-subtab="lib-catalog">📚 Catálogo 33 Profissões (165 Ideias)</button>
+          <div class="subtabs mb-16" id="libraryMainSubtabs">
+            <button type="button" class="subtab active" data-subtab="lib-folders">📂 Pastas &amp; Avulsos <span id="unfiledCountBadge" class="badge-pill" style="margin-left:4px;">0</span></button>
+            <button type="button" class="subtab" data-subtab="lib-creator">👤 DNA do Criador</button>
+            <button type="button" class="subtab" data-subtab="lib-planner">📅 Planejador &amp; Destrava</button>
+            <button type="button" class="subtab" data-subtab="lib-catalog">📚 33 Profissões (165 Ideias)</button>
+            <button type="button" class="subtab" data-subtab="lib-audit">📊 Perfil &amp; Auditoria IG</button>
           </div>
 
-          <!-- MINHAS PASTAS (EXPANSÃO INLINE NO PRÓPRIO CARD) -->
+          <!-- SUBTAB 1: PASTAS DE SÉRIES + SEM PASTA DEFINIDA -->
           <div id="lib-folders" class="subtab-panel active">
+            <h3 class="mb-12">📂 Minhas Pastas de Séries</h3>
             <div id="seriesFoldersGrid" class="series-grid"></div>
+
+            <div class="mt-16">
+              <h3 class="mb-12">📝 Roteiros Sem Pasta Definida</h3>
+              <div id="unfiledEpisodesList" class="unfiled-list"></div>
+            </div>
           </div>
 
-          <!-- ROTEIROS AVULSOS (SEM PASTA DEFINIDA) -->
-          <div id="lib-unfiled" class="subtab-panel">
-            <div id="unfiledEpisodesList" class="unfiled-list"></div>
+          <!-- SUBTAB 2: DNA DO CRIADOR (MULTI-PERFIS + PREENCHIMENTO RÁPIDO) -->
+          <div id="lib-creator" class="subtab-panel">
+            <div class="section-header" style="margin-bottom:14px;">
+              <div>
+                <h2 style="font-size:1.3rem;">DNA do Criador Ativo</h2>
+                <p class="muted-sm">Toda geração respeita a persona, dores, palavras proibidas e tom natural do perfil selecionado.</p>
+              </div>
+              <div class="header-actions">
+                <button id="openDriveProfilesBtn" class="btn btn-secondary">☁️ Perfis no Drive</button>
+                <button id="newCreatorBtn" class="btn btn-secondary">➕ Novo Perfil</button>
+                <button id="deleteCreatorBtn" class="btn btn-danger-outline">🗑️ Excluir</button>
+                <button id="saveCreatorBtn" class="btn btn-primary">💾 Salvar DNA</button>
+              </div>
+            </div>
+
+            <div class="card highlight-card quickfill-dual-grid">
+              <div class="quickfill-pane">
+                <div class="step-kicker">Opção 1 · Criador Ativo</div>
+                <h3>⚡ Preenchimento Rápido para o <em class="serif-italic">Criador Ativo</em></h3>
+                <p class="muted-sm">Lê o Nome, Nicho ou Posicionamento digitado abaixo e completa todo o DNA + 5 séries sob medida.</p>
+                <div class="inline-controls mt-12">
+                  <button type="button" id="quickFillActiveCreatorBtn" class="btn btn-gradient">
+                    ✨ Completar DNA &amp; Criar 5 Séries
+                  </button>
+                </div>
+              </div>
+
+              <div class="quickfill-divider"></div>
+
+              <div class="quickfill-pane">
+                <div class="step-kicker">Opção 2 · Catálogo Oficial</div>
+                <h3>📚 Preenchimento pelas <em class="serif-italic">33 Profissões</em></h3>
+                <p class="muted-sm">Escolha uma profissão para preencher todo o DNA automaticamente e importar as 5 séries oficiais.</p>
+                <div class="inline-controls mt-12">
+                  <select id="importProfessionSelect" class="input flex-1"></select>
+                  <button type="button" id="applyProfessionBtn" class="btn btn-primary">Aplicar Profissão</button>
+                </div>
+              </div>
+            </div>
+
+            <form id="creatorForm" class="grid-2">
+              <div class="card">
+                <h3>1. Identidade &amp; Nicho</h3>
+                <div class="form-group">
+                  <label>Nome do Criador / Marca</label>
+                  <input type="text" id="c_name" class="input" placeholder="Ex: Bruno Perez" required />
+                </div>
+                <div class="form-group">
+                  <label>@Arroba do Instagram / TikTok</label>
+                  <input type="text" id="c_handle" class="input" placeholder="Ex: @brunoperez.arq" />
+                </div>
+                <div class="form-group">
+                  <label>Nicho / Profissão Principal</label>
+                  <input type="text" id="c_niche" class="input" placeholder="Ex: Arquitetura, Nutrição, Advocacia..." />
+                </div>
+                <div class="form-group">
+                  <label>Posicionamento em 1 Frase</label>
+                  <textarea id="c_positioning" class="input" rows="2" placeholder="Quem você ajuda e qual transformação entrega?"></textarea>
+                </div>
+                <div class="grid-2-tight">
+                  <div class="form-group">
+                    <label>Cor Sutil de Destaque</label>
+                    <input type="color" id="c_brandColor" class="input color-input" value="#8B5CF6" />
+                  </div>
+                  <div class="form-group">
+                    <label>Estilo Visual das Capas</label>
+                    <input type="text" id="c_visualStyle" class="input" placeholder="Ex: Minimalista claro, luz natural..." />
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <h3>2. Persona &amp; Público-Alvo</h3>
+                <div class="form-group">
+                  <label>Prefixo da Série 03 ("Quem é seu público?")</label>
+                  <select id="c_targetGroupPrefix" class="input">
+                    <option value="A mulher que">A mulher que...</option>
+                    <option value="A pessoa que">A pessoa que...</option>
+                    <option value="O homem que">O homem que...</option>
+                    <option value="A mãe que">A mãe que...</option>
+                    <option value="A empreendedora que">A empreendedora que...</option>
+                    <option value="O profissional que">O profissional que...</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>Descrição da Persona</label>
+                  <textarea id="c_audience" class="input" rows="2" placeholder="Idade, rotina, momento de vida..."></textarea>
+                </div>
+                <div class="form-group">
+                  <label>3 Maiores Dores Cotidianas (Situações reais)</label>
+                  <textarea id="c_pains" class="input" rows="3" placeholder="Ex: Reforma sem método e estoura o orçamento..."></textarea>
+                </div>
+                <div class="form-group">
+                  <label>3 Maiores Desejos Concretos</label>
+                  <textarea id="c_desires" class="input" rows="2" placeholder="Ex: Ter resultado sem abrir mão de..."></textarea>
+                </div>
+              </div>
+
+              <div class="card">
+                <h3>3. Voz &amp; Teste da Conversa</h3>
+                <div class="form-group">
+                  <label>Pronome de Tratamento</label>
+                  <select id="c_pronoun" class="input">
+                    <option value="você">Você (Padrão Brasil)</option>
+                    <option value="tu">Tu (Mais próximo / estilo Leislin)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>Tom de Voz e Jeito de Falar</label>
+                  <textarea id="c_tone" class="input" rows="2" placeholder="Ex: Calmo, seguro, direto, sem gritaria e com humor seco..."></textarea>
+                </div>
+                <div class="form-group">
+                  <label>Palavras Proibidas (Evita "cara de seminário")</label>
+                  <textarea id="c_forbiddenWords" class="input" rows="2" placeholder="Ex: oi gente tudo bem, pulo do gato, alavancar, mindset..."></textarea>
+                </div>
+              </div>
+
+              <div class="card">
+                <h3>4. Produto &amp; Conversão (Direct / ManyChat)</h3>
+                <div class="form-group">
+                  <label>O que você vende / Próximo passo</label>
+                  <textarea id="c_product" class="input" rows="2" placeholder="Ex: Consultoria, Projeto, Mentoria..."></textarea>
+                </div>
+                <div class="form-group">
+                  <label>Objeções que travam o cliente</label>
+                  <textarea id="c_objections" class="input" rows="2" placeholder="Ex: 'Não tenho tempo', 'Acho caro'..."></textarea>
+                </div>
+                <div class="form-group">
+                  <label>Palavra-chave nos comentários (Direct / ManyChat)</label>
+                  <input type="text" id="c_manychatKeyword" class="input" placeholder="Ex: QUERO, GUIA, VÉRTICE..." />
+                </div>
+              </div>
+            </form>
           </div>
 
-          <!-- CATÁLOGO 33 PROFISSÕES -->
+          <!-- SUBTAB 3: PLANEJADOR SEMANAL + CHECKLIST ENGAJAMENTO + GUIA DESTRAVA -->
+          <div id="lib-planner" class="subtab-panel">
+            <div class="card mb-16">
+              <div class="label-between mb-12">
+                <div>
+                  <h3>🗓️ Grade Semanal de Séries (4 a 7 Reels/semana)</h3>
+                  <p class="muted-sm">Janelas recomendadas: <strong>09h–11h</strong>, <strong>12h–13h</strong> e <strong>18h–19h30</strong>.</p>
+                </div>
+                <button id="saveScheduleBtn" class="btn btn-primary btn-sm">💾 Salvar Grade</button>
+              </div>
+              <div id="weeklyGrid" class="weekly-grid"></div>
+            </div>
+
+            <div class="card mb-16">
+              <h3>🤝 Rotina Diária de Engajamento (Instagram Agent)</h3>
+              <p class="muted-sm mb-12">Marque sua rodada diária de 15 minutos antes e depois de postar:</p>
+              <div id="dailyEngagementChecklist" class="engage-checklist-grid"></div>
+            </div>
+
+            <div class="card">
+              <h3>🧠 Guia Destrava: As 14 Travas Mais Comuns</h3>
+              <p class="muted-sm mb-12">Clique na trava que você está sentindo hoje para ver o diagnóstico real e o plano imediato.</p>
+              <div id="faqAccordion" class="faq-list"></div>
+            </div>
+          </div>
+
+          <!-- SUBTAB 4: CATÁLOGO 33 PROFISSÕES -->
           <div id="lib-catalog" class="subtab-panel">
             <div class="card mb-16">
               <div class="inline-controls">
@@ -1014,34 +1188,32 @@
             </div>
             <div id="catalogGrid" class="catalog-grid"></div>
           </div>
-        </section>
 
-        <!-- =========================================================
-             TAB 6: PLANEJADOR SEMANAL & GUIA DESTRAVA (EXTRA 1)
-             ========================================================= -->
-        <section id="tab-planner" class="tab-panel">
-          <div class="section-header">
-            <div>
-              <h1>Planejador &amp; <em class="serif-italic">Destrava</em></h1>
-              <p>Alterne suas séries ativas durante a semana e consulte o guia rápido de destravamento.</p>
-            </div>
-          </div>
-
-          <div class="card mb-16">
-            <div class="label-between mb-12">
-              <div>
-                <h3>🗓️ Grade Semanal de Séries (4 a 7 Reels/semana)</h3>
-                <p class="muted-sm">Janelas recomendadas: <strong>09h–11h</strong>, <strong>12h–13h</strong> e <strong>18h–19h30</strong>.</p>
+          <!-- SUBTAB 5: PERFIL & AUDITORIA IG (IG-PROFILE + IG-AUDIT) -->
+          <div id="lib-audit" class="subtab-panel">
+            <div class="grid-2">
+              <div class="card">
+                <h3>🪪 Otimizador de Perfil IG (Score 0–100 · 12 Critérios)</h3>
+                <p class="muted-sm">Cole seu campo Nome, @, Bio, Link, Destaques e os 3 posts fixados para receber nota e versão reescrita.</p>
+                <div class="form-group mt-12">
+                  <label for="prof_input">Dados atuais do seu perfil</label>
+                  <textarea id="prof_input" class="input" rows="6" placeholder="Nome: ...&#10;@: ...&#10;Bio: ...&#10;Link: ...&#10;Destaques: ...&#10;3 Fixados: ..."></textarea>
+                </div>
+                <button type="button" id="prof_auditBtn" class="btn btn-gradient">📊 Avaliar &amp; Reescrever Perfil</button>
+                <div id="prof_resultBox" class="sub-card hidden mt-12"></div>
               </div>
-              <button id="saveScheduleBtn" class="btn btn-primary btn-sm">💾 Salvar Grade</button>
-            </div>
-            <div id="weeklyGrid" class="weekly-grid"></div>
-          </div>
 
-          <div class="card">
-            <h3>🧠 Guia Destrava — As 14 Travas Mais Comuns</h3>
-            <p class="muted-sm mb-12">Clique na trava que você está sentindo hoje para ver o diagnóstico real e o plano imediato.</p>
-            <div id="faqAccordion" class="faq-list"></div>
+              <div class="card">
+                <h3>📈 Auditoria de Conteúdo (Post-Mortem de Insights)</h3>
+                <p class="muted-sm">Cole os números dos seus últimos posts/Reels (alcance, retenção, salvamentos, envios) para descobrir o que funciona.</p>
+                <div class="form-group mt-12">
+                  <label for="ins_input">Métricas e títulos dos seus posts recentes</label>
+                  <textarea id="ins_input" class="input" rows="6" placeholder="Ex:&#10;Reel 1 (tema X): 12k views, 210 salvamentos, 95 envios&#10;Reel 2 (tema Y): 900 views, 4 salvamentos..."></textarea>
+                </div>
+                <button type="button" id="ins_auditBtn" class="btn btn-gradient">🔍 Auditar Métricas</button>
+                <div id="ins_resultBox" class="sub-card hidden mt-12"></div>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -1075,18 +1247,22 @@
             <input type="password" id="m_geminiKey" class="input" placeholder="AIzaSy..." />
           </div>
           <div class="form-group">
-            <label>Motor de IA Oficial (usado em todo o app)</label>
+            <label>Motor Principal (usado nas tarefas criativas e complexas)</label>
             <select id="m_geminiModel" class="input">
-              <option value="gemini-4-hydrogen">Gemini 4 Hydrogen (Recomendado — Grátis &amp; Pago)</option>
-              <option value="gemini-4-neon">Gemini 4 Neon (Fronteira — API Paga)</option>
-              <option value="gemini-4-argon">Gemini 4 Argon (Raciocínio Eficiente — API Paga)</option>
-              <option value="gemini-4-carbon">Gemini 4 Carbon (Raciocínio Máximo — API Paga)</option>
+              <option value="gemini-4-hydrogen">Gemini 4 Hydrogen (Recomendado · Grátis &amp; Pago)</option>
+              <option value="gemini-4-neon">Gemini 4 Neon (Fronteira · API Paga)</option>
+              <option value="gemini-4-argon">Gemini 4 Argon (Raciocínio Eficiente · API Paga)</option>
+              <option value="gemini-4-carbon">Gemini 4 Carbon (Raciocínio Máximo · API Paga)</option>
               <option value="gemini-3.8-flash">Gemini 3.8 Flash</option>
               <option value="gemini-3.6-flash">Gemini 3.6 Flash</option>
               <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite</option>
             </select>
           </div>
-          <div class="inline-controls mt-8">
+          <label class="checkbox-row cov-bg-only-row mt-8">
+            <input type="checkbox" id="m_autoRouteModel" checked />
+            <span><strong>⚡ Modo Automático Inteligente (Economiza Cota):</strong> usa <em>Flash-Lite (500/dia)</em> no Radar/triagem e seu motor forte nos Roteiros, com troca automática rápida se der alta demanda (503/429).</span>
+          </label>
+          <div class="inline-controls mt-12">
             <button type="button" id="checkApiModelsBtn" class="btn btn-secondary btn-sm">🔍 Verificar Modelos na Minha Chave</button>
           </div>
           <div id="apiModelsResultBox" class="sub-card hidden mt-12"></div>
@@ -1110,7 +1286,7 @@
           </div>
 
           <div class="info-banner mt-12">
-            <strong>Por que pode haver diferença para o site do Google?</strong> A API pública do Gemini não fornece um endpoint com o contador acumulado de todos os seus aparelhos/sessões — aqui exibimos as chamadas feitas <strong>neste navegador</strong> + o status real retornado pela API (<code>200</code> / <code>429</code>). Para conferir o saldo oficial consolidado da sua conta Google, clique em <strong>↗ Abrir Rate Limit Real (AI Studio)</strong> acima.
+            <strong>Por que pode haver diferença para o site do Google?</strong> A API pública do Gemini não fornece um endpoint com o contador acumulado de todos os seus aparelhos/sessões: aqui exibimos as chamadas feitas <strong>neste navegador</strong> + o status real retornado pela API (<code>200</code> / <code>429</code>). Para conferir o saldo oficial consolidado da sua conta Google, clique em <strong>↗ Abrir Rate Limit Real (AI Studio)</strong> acima.
           </div>
 
           <div id="rateLimitTableWrap" class="rate-limit-table-wrap mt-12"></div>

@@ -8,36 +8,34 @@
 - **Persistência**: IndexedDB (`ReelsLabDB`) com espelho em `localStorage` (`reels_lab_fallback_v1`) + sincronização bidirecional opcional com Google Drive via Google Apps Script (`google-apps-script.gs`).
 - **PWA / Ícones**: Ícones PNG pretos minimalistas (`favicon-32.png`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`). Não recriar `icon.svg`. No topo do app não há ícone ao lado de *Reels Lab Studio*.
 
-## 2. Mapa de Arquivos
-- `index.html`: Estrutura completa das 6 abas (`tab-creator`, `tab-radar`, `tab-factory`, `tab-club`, `tab-library`, `tab-planner`) e modais (`aiModal`, `driveModal`, `coverExportModal`).
-- `styles.css`: Tema claro/escuro, responsividade mobile e estilos do Portal Google News, X Trends, prévia inline nas pastas e tabela de Rate Limits.
-- `sw.js`: Service Worker (`CACHE_NAME = 'reels-lab-v14'`). **Sempre incrementar a versão (`v15`, `v16`...) quando editar HTML/CSS/JS.**
+## 2. Mapa de Arquivos (Reels Lab 2.0 / V17)
+- `index.html`: Estrutura unificada em **3 abas principais** (`tab-factory` = Estúdio Tudo-em-1, `tab-radar` = Radar & Pautas, `tab-library` = Biblioteca, DNA & IG) e modais (`aiModal`, `driveModal`, `coverExportModal`), mantendo compatibilidade com subtabs e seletores legados.
+- `styles.css`: Tema claro/escuro, responsividade mobile e estilos do Portal Google News, X Trends, Rate Limits, Carrossel 1080×1350, Linter de Legenda, Swipe File e Picker de Ganchos.
+- `sw.js`: Service Worker (`CACHE_NAME = 'reels-lab-v17'`). **Sempre incrementar a versão quando editar HTML/CSS/JS.**
 - `manifest.json`: Metadados PWA.
 - `google-apps-script.gs`: Backend gratuito na conta Google do usuário. **Sempre orientar atualizar no `script.google.com` e publicar "Nova versão" quando esse arquivo mudar.**
 - `js/data-professions.js`: Modelos estruturais (`SERIES_MODELS`), Código Viral (`VIRAL_CODE`), catálogo das 33 profissões (`PROFESSIONS`) e Guia Destrava (`EXTRA_1_FAQ`).
-- `js/storage.js`: Persistência IndexedDB/localStorage + helpers de backup e sincronização bidirecional com Drive (`syncToGoogleDrive`, `loadFromGoogleDrive`, `listDriveProfiles`, `loadDriveProfile`, `deleteDriveProfile`, `upsertImportedProfile`, `removeCreatorFromState`).
-- `js/gemini.js`: Cliente Gemini API, telemetria local de Rate Limit (`MODEL_RATE_LIMIT_CATALOG`, `getRateLimitDashboard`, `probeModelAvailability`, `recordModelApiEvent`), Google Notícias (`fetchGoogleNewsPortal`, `fetchGoogleNewsAllCategories`), X Trends Brasil 3 dias (`fetchBrazilXTrends`, `generateAnglesFromXTrends`) e detectores (`detectBestSeriesModelId`).
+- `js/storage.js`: Persistência IndexedDB/localStorage (`autoRouteModel: true`, `swipeFile`, `dailyEngagement` incluídos no padrão) + sincronização bidirecional com Drive.
+- `js/ig-agent.js`: Motor local zero-API em **PT-BR padrão Versão B** (`HOOK_FORMULAS` com 26 fórmulas, `scoreHookPtBr`, `humanizeTextPtBr`, `detectHumanScorePtBr`, `stripScriptForTeleprompter`, `analyzeBeatsOptional`, `lintCaptionPtBr`, `renderCarouselSlideCanvas` 1080×1350).
+- `js/gemini.js`: Cliente Gemini API com **Roteamento Híbrido Inteligente** (`autoRouteModel` ativo por padrão: triagem/Radar no `gemini-3.5-flash-lite` 500 RPD; criativo/auditoria no motor forte selecionado com fallback rápido em até 2 tentativas e timeout de 22s), `generateCompleteEpisode` com **auto-auditoria Clube IA (meta 85%+)** na mesma chamada, além de Carrossel, Stories, Engajamento, Repurpose e Auditorias.
 - `js/cover-studio.js`: Renderização e exportação das capas 9:16 (1080×1920) em Canvas.
-- `js/app.js`: Orquestração da UI, eventos, modais e fluxos entre abas.
+- `js/app.js`: Orquestração da UI, eventos, modais e fluxos entre as 3 abas.
 
-## 3. Regras Inegociáveis do Produto
-1. **Motor de IA Fixo (Nunca alternar automaticamente)**:
-   - O modelo escolhido em **Configurar Gemini AI** (`state.settings.geminiModel`) deve ser usado em **todos** os recursos (Fábrica, Radar Google News, Radar X, Clube IA, Quick Fill DNA).
-   - **Proibido** trocar automaticamente de modelo ou exibir contador de segundos durante o carregamento. Use apenas o spinner CSS (`.ai-spinner`) + nome do motor trabalhando.
-   - Em erros transitórios (`503 high demand` ou pico breve de `429 RPM`), `callGemini` insiste com backoff exponencial (`GEMINI_RETRY_CONFIG.maxAttempts = 10`). Em erro explícito de **cota diária esgotada (`RPD` / `limit: 0`)**, falha imediatamente registrando o bloqueio na aba **📊 Limites & Uso (Rate Limit)** para o usuário trocar o motor manualmente.
-2. **Radar de Trends 100% Real**:
-   - **Google Notícias**: busca manchetes reais (`https://news.google.com/rss/...`) via Google Apps Script (`fetch_google_news`) + fallback CORS RSS. Nunca inventar notícias quando feeds falham. Possui caixa de busca no portal, filtros de data (`any`, `1h`, `24h`, `7d`, `1y`), categorias, seleção múltipla e links externos.
-   - **𝕏 Trending Topics Brasil (3 dias)**: aba dedicada no Radar (`Hoje`, `Ontem`, `Há 2 dias`) via `fetch_x_trends` (GetDayTrends + Trends24 + fallback RSS real de repercussão no X Brasil), com busca local, link `↗ Ver no X` e multiseleção para gerar roteiros.
-   - Botão **Criar na Fábrica** anexa o link de referência no Passo 2 (`f_sourceNewsUrl`), detecta automaticamente o melhor modelo estrutural (`detectBestSeriesModelId`) e deixa a pasta opcional.
+## 3. Regras Inegociáveis do Produto (Reels Lab 2.0 / Versão B)
+1. **Roteiro de Reels PT-BR (Versão B) & Economia de API**:
+   - Manter **fala corrida natural e conversacional em português** (entrega calma e segura, sem picotar em frases telegráficas). O Beat Timer é puramente referência visual opcional.
+   - Auto-auditoria integrada do Clube IA mira **mínimo 85%**, zero travas, zero travessões (`U+2014`) ou meia-risca (`U+2013`), zero palavras proibidas e texto limpo sem `[colchetes]` no Teleprompter.
+   - Legenda segue regra PT-BR: 1ª linha até 125 caracteres (antes do `... mais`, sem saudação/link/hashtag), 2 a 3 termos SEO naturais, 1 CTA único e 3 a 5 hashtags específicas (nunca `#viral`, `#fyp`, `#reelsviral`, `#explorepage`).
+   - Texto fixo na zona segura `1080×1920` (`y=230..1440`, mantendo `230px` da direita livres).
+   - **Roteamento Híbrido Ativo por Padrão** (`state.settings.autoRouteModel = true`, desativável em **Configurar Gemini AI**): economiza cota RPD diária e evita travar em `503 high demand` (`GEMINI_RETRY_CONFIG.maxAttempts = 2`, fallback automático para modelos disponíveis).
+2. **Radar de Trends 100% Real (Aprovação antes de gerar)**:
+   - **Google Notícias**: botão **🔄 Atualizar** busca todas as 7 categorias de uma só vez; seleção múltipla persiste entre categorias para gerar pautas de várias editorias juntas sem gerar roteiros inteiros automaticamente antes da aprovação do usuário.
+   - **𝕏 Trending Topics Brasil (3 dias)**: gera ângulos para aprovação antes de enviar à Fábrica.
+   - Botão **📋 Briefing (Chat)** copia contexto curado caso o usuário queira debater fora antes de roteirizar.
 3. **Perfis Bidirecionais no Google Drive**:
    - Snapshots individuais ficam em `Reels Lab - Studio/_perfis/profile_<creatorId>.json`, além do `reels-lab-database.json` mesclado e das pastas legíveis por criador/série.
-   - Dentro de **Memória & Google Drive**, o usuário pode listar, resgatar qualquer perfil para o App (`load_profile`) e excluir do Drive e/ou do App (`delete_profile`).
 4. **Pastas, Roteiros Avulsos e Prévia Inline**:
    - Roteiros podem ser salvos sem pasta (**Sem Pasta Definida**) e movidos/renumerados inline depois (`📁 Mover / Parte`).
-   - Nas pastas, múltiplos roteiros podem ser expandidos/minimizados simultaneamente e copiados sem redirecionar para a Fábrica.
 
 ## 4. Verificação e Deploy entre Computadores
-- Neste ambiente macOS (`node` e `rg` podem não estar instalados), valide sintaxe e módulos ES usando JavaScriptCore:
-  `/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc -m <arquivo.js>`
-- Verifique integridade de IDs DOM entre `index.html` e `js/app.js` com `python3`.
-- **Fluxo entre computadores**: sempre dê `git pull` ao iniciar no outro PC e `git push` ao terminar; lembrar o usuário quando precisar atualizar `google-apps-script.gs` no Apps Script ("Nova versão") e quais arquivos enviar ao GitHub.
+- Valide IDs DOM entre `index.html` e `js/app.js`, exports/imports ES Module, duplicação de funções de topo e ausência de `\u2014`, `\u2013`, `destravar` e `#reelsviral` no fallback offline antes de publicar no GitHub Pages.

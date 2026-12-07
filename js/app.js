@@ -29,6 +29,7 @@ import {
   GOOGLE_NEWS_CATEGORIES,
   inferCreatorDefaultCategory,
   fetchGoogleNewsPortal,
+  fetchGoogleNewsAllCategories,
   generateAnglesFromSelectedNews,
   X_TREND_DAY_FILTERS,
   fetchBrazilXTrends,
@@ -41,8 +42,24 @@ import {
   analyzeScript,
   generateCoverBackground,
   generateCreatorDnaQuickFill,
-  listAvailableApiModels
+  listAvailableApiModels,
+  generateCarouselSlides,
+  generateStoriesSequence,
+  generateEngagementPack,
+  repurposeLongContent,
+  auditInstagramProfile,
+  auditInstagramInsights
 } from './gemini.js';
+import {
+  HOOK_FORMULAS,
+  scoreHookPtBr,
+  humanizeTextPtBr,
+  detectHumanScorePtBr,
+  analyzeBeatsOptional,
+  stripScriptForTeleprompter,
+  lintCaptionPtBr,
+  renderCarouselSlideCanvas
+} from './ig-agent.js';
 import {
   COVER_TEMPLATES,
   COVER_FONTS,
@@ -62,7 +79,7 @@ let lastCoverExportFallback = null;
 const expandedSeriesIds = new Set();
 const expandedEpisodeIds = new Set();
 const openMoveEpisodeIds = new Set();
-const selectedPortalArticleUrls = new Set();
+const selectedPortalArticlesMap = new Map();
 const portalCategoryCache = new Map();
 let activePortalCategory = 'brasil';
 let activePortalSubCategory = 'todas';
@@ -74,6 +91,10 @@ let activeRadarPortalMode = 'google';
 let activeXDayFilter = 'all';
 let xTrendsCache = { items: [], days: [], fetchedFrom: '', fetchedAt: '' };
 const selectedXTrendIds = new Set();
+
+// Carousel 4:5 builder state
+let currentCarouselSlides = [];
+let activeCarouselSlideIdx = 0;
 
 // Rate Limit live auto-refresh state
 let rateLimitRefreshTimer = null;
@@ -113,6 +134,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   wireClubAndTeleprompter();
   wireLibraryTab();
   wirePlannerTab();
+  wireIgAgentFeatures();
 
   refreshAllUI();
 
@@ -327,20 +349,30 @@ function wireNavigation() {
     });
   });
 
-  // Scoped subtabs (so Factory, Library and AI Modal subtabs work independently)
+  // Scoped subtabs (so Radar, Studio, Library and AI Modal subtabs work independently)
   document.querySelectorAll('.subtab[data-subtab]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const parent = btn.closest('.tab-panel, .card, .modal-card');
+      const parent = btn.closest('.tab-panel, .modal-card');
       const targetId = btn.dataset.subtab;
-      if (!parent || !targetId) return;
-      parent.querySelectorAll('.subtab[data-subtab]').forEach((b) => b.classList.remove('active'));
+      const bar = btn.closest('.subtabs');
+      if (!parent || !targetId || !bar) return;
+      bar.querySelectorAll('.subtab[data-subtab]').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
-      parent.querySelectorAll('.subtab-panel').forEach((p) => {
-        p.classList.toggle('active', p.id === targetId);
+      Array.from(bar.querySelectorAll('.subtab[data-subtab]')).forEach((b) => {
+        const panel = document.getElementById(b.dataset.subtab);
+        if (panel) panel.classList.toggle('active', b.dataset.subtab === targetId);
       });
       if (targetId === 'out-cover') {
         renderCoverWordChips();
         updateCoverPreview();
+      } else if (targetId === 'out-carousel') {
+        renderCarouselPreview();
+      } else if (targetId === 'lib-planner') {
+        renderWeeklyGrid();
+        renderDailyEngagementChecklist();
+      } else if (targetId === 'lib-folders') {
+        renderSeriesFolders();
+        renderUnfiledEpisodes();
       } else if (targetId === 'ai-tab-limits') {
         refreshRateLimitDashboard({ syncApi: true });
       } else if (targetId === 'ai-tab-config') {
@@ -368,18 +400,42 @@ async function copyText(text) {
   }
 }
 
-function switchTab(tabId) {
+function activateSubtab(subtabId) {
+  const btn = document.querySelector(`.subtab[data-subtab="${subtabId}"]`);
+  if (btn) btn.click();
+}
+
+function switchTab(tabId, subtabId = null) {
+  let resolvedTab = tabId;
+  let resolvedSubtab = subtabId;
+  if (tabId === 'tab-creator') {
+    resolvedTab = 'tab-library';
+    resolvedSubtab = resolvedSubtab || 'lib-creator';
+  } else if (tabId === 'tab-club') {
+    resolvedTab = 'tab-factory';
+    resolvedSubtab = resolvedSubtab || 'out-script';
+  } else if (tabId === 'tab-planner') {
+    resolvedTab = 'tab-library';
+    resolvedSubtab = resolvedSubtab || 'lib-planner';
+  }
+
   document.querySelectorAll('.nav-item').forEach((b) => {
-    b.classList.toggle('active', b.dataset.tab === tabId);
+    b.classList.toggle('active', b.dataset.tab === resolvedTab);
   });
   document.querySelectorAll('.tab-panel').forEach((p) => {
-    p.classList.toggle('active', p.id === tabId);
+    p.classList.toggle('active', p.id === resolvedTab);
   });
-  if (tabId === 'tab-library') {
+
+  if (resolvedSubtab) {
+    activateSubtab(resolvedSubtab);
+  }
+
+  if (resolvedTab === 'tab-library') {
     renderSeriesFolders();
     renderUnfiledEpisodes();
+    renderWeeklyGrid();
+    renderDailyEngagementChecklist();
   }
-  if (tabId === 'tab-planner') renderWeeklyGrid();
 }
 
 function refreshAllUI() {
@@ -394,8 +450,10 @@ function refreshAllUI() {
   renderUnfiledEpisodes();
   renderCatalog();
   renderWeeklyGrid();
+  renderDailyEngagementChecklist();
   renderFaqAccordion();
   renderCachedHotTopics();
+  renderSwipeFile();
   updateStatusIndicators();
   updateMemoryStats();
 }
@@ -464,6 +522,8 @@ function wireModals() {
       modelSel.appendChild(opt);
     }
     modelSel.value = savedModel;
+    const autoEl = document.getElementById('m_autoRouteModel');
+    if (autoEl) autoEl.checked = state.settings.autoRouteModel !== false;
     document.getElementById('apiModelsResultBox').classList.add('hidden');
     document.getElementById('aiModal').classList.remove('hidden');
     const limitsActive = document.getElementById('ai-tab-limits')?.classList.contains('active');
@@ -599,6 +659,8 @@ function wireModals() {
   document.getElementById('saveAiSettingsBtn').addEventListener('click', async () => {
     state.settings.geminiKey = document.getElementById('m_geminiKey').value.trim();
     state.settings.geminiModel = document.getElementById('m_geminiModel').value;
+    const autoEl = document.getElementById('m_autoRouteModel');
+    if (autoEl) state.settings.autoRouteModel = autoEl.checked;
     await persist();
     updateStatusIndicators();
     document.getElementById('aiModal').classList.add('hidden');
@@ -1311,6 +1373,7 @@ async function handleQuickFillActiveCreator() {
         creator,
         apiKey: state.settings.geminiKey,
         modelName: state.settings.geminiModel,
+        autoRoute: state.settings.autoRouteModel !== false,
         onStatus
       })
     );
@@ -1486,17 +1549,53 @@ function getCurrentPortalArticlesList() {
 }
 
 function updatePortalSelectionUI() {
-  const count = selectedPortalArticleUrls.size;
+  const count = selectedPortalArticlesMap.size;
   const countEl = document.getElementById('radarSelectionCount');
   const clearBtn = document.getElementById('clearSelectedNewsBtn');
   const genBtn = document.getElementById('generateSelectedNewsBtn');
   if (countEl) {
     countEl.textContent = count > 0
-      ? `${count} notícia(s) selecionada(s) para gerar conteúdo`
-      : 'Selecione notícias abaixo para gerar roteiros extras';
+      ? `${count} notícia(s) selecionada(s) (entre categorias) para gerar pautas`
+      : 'Selecione notícias abaixo (pode misturar categorias) para gerar pautas de aprovação';
   }
   if (clearBtn) clearBtn.classList.toggle('hidden', count === 0);
   if (genBtn) genBtn.disabled = count === 0;
+}
+
+async function loadAllPortalCategories() {
+  const listEl = document.getElementById('radarPortalList');
+  const refreshBtn = document.getElementById('refreshPortalBtn');
+
+  if (listEl) {
+    listEl.innerHTML = `<div class="sub-card"><span class="ai-loading-inline"><span class="ai-spinner" aria-hidden="true"></span><span>Atualizando todas as 7 categorias do Google Notícias...</span></span></div>`;
+  }
+
+  try {
+    const allPortal = await runWithStatusTicker(refreshBtn, 'Atualizando tudo...', () =>
+      fetchGoogleNewsAllCategories({
+        dateFilter: activePortalDateFilter,
+        driveWebhookUrl: getEffectiveDriveWebhook(state, getActiveCreator())
+      }),
+      { showModelName: false }
+    );
+
+    if (allPortal.byCategory && typeof allPortal.byCategory === 'object') {
+      Object.entries(allPortal.byCategory).forEach(([catId, items]) => {
+        const key = getPortalCacheKey(catId, 'todas', activePortalDateFilter, '');
+        portalCategoryCache.set(key, items || []);
+      });
+    }
+
+    if (activePortalCategory === 'busca') {
+      activePortalCategory = inferCreatorDefaultCategory(getActiveCreator());
+    }
+    renderRadarPortal();
+    showToast(`Todas as ${GOOGLE_NEWS_CATEGORIES.length} categorias atualizadas (${allPortal.allItems.length} notícias)!`, 'ok');
+  } catch (err) {
+    if (listEl) {
+      listEl.innerHTML = `<div class="sub-card"><p class="muted-sm" style="color:var(--red);">Não foi possível atualizar os portais agora: ${escapeHtml(err.message)}</p></div>`;
+    }
+  }
 }
 
 async function loadPortalCategoryArticles() {
@@ -1525,7 +1624,6 @@ async function loadPortalCategoryArticles() {
     );
     const key = getPortalCacheKey(activePortalCategory, activePortalSubCategory, activePortalDateFilter, focusQ);
     portalCategoryCache.set(key, portal.items || []);
-    selectedPortalArticleUrls.clear();
     renderRadarPortal();
   } catch (err) {
     if (listEl) {
@@ -1546,11 +1644,11 @@ function wireRadarTab() {
   portalDateSel.addEventListener('change', () => {
     activePortalDateFilter = portalDateSel.value || 'any';
     topDateSel.value = activePortalDateFilter;
-    loadPortalCategoryArticles();
+    loadAllPortalCategories();
   });
 
   document.getElementById('refreshPortalBtn').addEventListener('click', () => {
-    loadPortalCategoryArticles();
+    loadAllPortalCategories();
   });
 
   const portalSearchInput = document.getElementById('radarPortalSearchInput');
@@ -1602,14 +1700,13 @@ function wireRadarTab() {
   });
 
   document.getElementById('clearSelectedNewsBtn').addEventListener('click', () => {
-    selectedPortalArticleUrls.clear();
+    selectedPortalArticlesMap.clear();
     renderRadarPortal();
   });
 
   document.getElementById('generateSelectedNewsBtn').addEventListener('click', async () => {
     const btn = document.getElementById('generateSelectedNewsBtn');
-    const articles = getCurrentPortalArticlesList();
-    const chosen = articles.filter((a) => selectedPortalArticleUrls.has(a.link || a.title));
+    const chosen = Array.from(selectedPortalArticlesMap.values());
     if (!chosen.length) {
       showToast('Selecione pelo menos uma notícia no portal abaixo.', 'err');
       return;
@@ -1618,8 +1715,8 @@ function wireRadarTab() {
     try {
       const activeCreator = getActiveCreator();
       const cId = activeCreator.id;
-      const existingCache = state.hotTopicsCache[cId] || { topics: [], sources: [], portalArticles: articles };
-      const res = await runWithStatusTicker(btn, 'Gerando conteúdos selecionados...', (onStatus) =>
+      const existingCache = state.hotTopicsCache[cId] || { topics: [], sources: [], portalArticles: getCurrentPortalArticlesList() };
+      const res = await runWithStatusTicker(btn, 'Gerando pautas das selecionadas...', (onStatus) =>
         generateAnglesFromSelectedNews({
           creator: activeCreator,
           articles: chosen,
@@ -1627,6 +1724,7 @@ function wireRadarTab() {
           count: chosen.length,
           apiKey: state.settings.geminiKey,
           modelName: state.settings.geminiModel,
+          autoRoute: state.settings.autoRouteModel !== false,
           onStatus
         })
       );
@@ -1647,11 +1745,11 @@ function wireRadarTab() {
         generatedBy: `Google Notícias (Selecionadas) + ${formatModelDisplayName(res.modelUsed)}`
       };
 
-      selectedPortalArticleUrls.clear();
+      selectedPortalArticlesMap.clear();
       await persist();
       renderCachedHotTopics();
       document.getElementById('radarResults').scrollIntoView({ behavior: 'smooth', block: 'start' });
-      showToast(`${res.topics.length} conteúdo(s) gerado(s) a partir das notícias selecionadas!`, 'ok');
+      showToast(`${res.topics.length} pauta(s) gerada(s) a partir das notícias selecionadas!`, 'ok');
     } catch (err) {
       showToast(`Erro ao gerar das selecionadas: ${err.message}`, 'err');
     }
@@ -1675,6 +1773,7 @@ function wireRadarTab() {
           dateFilter,
           apiKey: state.settings.geminiKey,
           modelName: state.settings.geminiModel,
+          autoRoute: state.settings.autoRouteModel !== false,
           driveWebhookUrl: getEffectiveDriveWebhook(state, activeCreator),
           onStatus
         })
@@ -1699,12 +1798,11 @@ function wireRadarTab() {
         const cacheKey = getPortalCacheKey(activePortalCategory, activePortalSubCategory, dateFilter, query);
         portalCategoryCache.set(cacheKey, result.portalArticles || []);
       }
-      selectedPortalArticleUrls.clear();
 
       state.hotTopicsCache[cId] = result;
       await persist();
       renderCachedHotTopics();
-      showToast('Radar atualizado com 5 conteúdos reais do Google Notícias!', 'ok');
+      showToast('Radar atualizado com 5 pautas reais do Google Notícias!', 'ok');
     } catch (err) {
       const banner = document.getElementById('radarStatusBanner');
       if (banner) {
@@ -1754,6 +1852,7 @@ function wireRadarTab() {
           trends: chosen,
           apiKey: state.settings.geminiKey,
           modelName: state.settings.geminiModel,
+          autoRoute: state.settings.autoRouteModel !== false,
           onStatus
         })
       );
@@ -1977,7 +2076,6 @@ function renderRadarPortal() {
       const focusQ = activePortalCategory === 'busca' ? effectiveSearchQ : '';
       const cacheKey = getPortalCacheKey(activePortalCategory, activePortalSubCategory, activePortalDateFilter, focusQ);
       if (portalCategoryCache.has(cacheKey)) {
-        selectedPortalArticleUrls.clear();
         renderRadarPortal();
       } else {
         loadPortalCategoryArticles();
@@ -1999,7 +2097,6 @@ function renderRadarPortal() {
         activePortalSubCategory = btn.dataset.sub;
         const cacheKey = getPortalCacheKey('entretenimento', activePortalSubCategory, activePortalDateFilter, '');
         if (portalCategoryCache.has(cacheKey)) {
-          selectedPortalArticleUrls.clear();
           renderRadarPortal();
         } else {
           loadPortalCategoryArticles();
@@ -2017,7 +2114,7 @@ function renderRadarPortal() {
   if (!articles.length) {
     listEl.innerHTML = `
       <div class="sub-card">
-        <p class="muted-sm">Nenhuma notícia carregada nesta editoria/período ainda. Clique em <strong>🔄 Atualizar Categoria</strong> acima ou faça uma busca principal.</p>
+        <p class="muted-sm">Nenhuma notícia carregada nesta editoria/período ainda. Clique em <strong>🔄 Atualizar</strong> acima ou faça uma busca principal.</p>
       </div>`;
     updatePortalSelectionUI();
     return;
@@ -2025,7 +2122,7 @@ function renderRadarPortal() {
 
   listEl.innerHTML = articles.map((art) => {
     const key = art.link || art.title;
-    const isSelected = selectedPortalArticleUrls.has(key);
+    const isSelected = selectedPortalArticlesMap.has(key);
     const isAlreadyUsed = art.link && usedSet.has(art.link);
     const dateLabel = art.publishedAt || formatTrendDate(art.pubDate);
 
@@ -2056,10 +2153,11 @@ function renderRadarPortal() {
   listEl.querySelectorAll('.portal-news-check').forEach((chk) => {
     chk.addEventListener('change', () => {
       const k = chk.dataset.key;
-      if (chk.checked) {
-        selectedPortalArticleUrls.add(k);
+      const matched = articles.find((a) => (a.link || a.title) === k);
+      if (chk.checked && matched) {
+        selectedPortalArticlesMap.set(k, matched);
       } else {
-        selectedPortalArticleUrls.delete(k);
+        selectedPortalArticlesMap.delete(k);
       }
       chk.closest('.portal-news-card')?.classList.toggle('selected', chk.checked);
       updatePortalSelectionUI();
@@ -2149,18 +2247,32 @@ function renderCachedHotTopics() {
             <div class="angle-item">
               <span class="angle-tag ${funnelTag}">${funnelLabel}${resolvedModelObj ? ` • ${escapeHtml(resolvedModelObj.code)}` : ''}</span>
               <div class="angle-title">${escapeHtml(ang.title)}</div>
-              <button class="btn btn-secondary btn-sm mt-6 use-trend-btn"
-                data-title="${escapeHtml(ang.title)}"
-                data-model="${escapeHtml(resolvedModelId)}"
-                data-funnel="${escapeHtml(ang.funnel || 'topo')}"
-                data-bridge="${escapeHtml(topic.bubbleBridge || '')}"
-                data-news-url="${escapeHtml(topic.sourceUrl || '')}"
-                data-news-title="${escapeHtml(topic.trendTitle || '')}"
-                data-news-source="${escapeHtml(topic.sourceName || '')}"
-                data-news-date="${escapeHtml(topic.publishedAt || '')}"
-                data-news-summary="${escapeHtml(topic.timingWhy || '')}">
-                🎬 Criar na Fábrica
-              </button>
+              <div class="inline-controls mt-6">
+                <button class="btn btn-secondary btn-sm use-trend-btn"
+                  data-title="${escapeHtml(ang.title)}"
+                  data-model="${escapeHtml(resolvedModelId)}"
+                  data-funnel="${escapeHtml(ang.funnel || 'topo')}"
+                  data-bridge="${escapeHtml(topic.bubbleBridge || '')}"
+                  data-news-url="${escapeHtml(topic.sourceUrl || '')}"
+                  data-news-title="${escapeHtml(topic.trendTitle || '')}"
+                  data-news-source="${escapeHtml(topic.sourceName || '')}"
+                  data-news-date="${escapeHtml(topic.publishedAt || '')}"
+                  data-news-summary="${escapeHtml(topic.timingWhy || '')}">
+                  🎬 Criar no Estúdio
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm copy-briefing-btn"
+                  data-title="${escapeHtml(ang.title)}"
+                  data-model="${escapeHtml(resolvedModelObj?.code || resolvedModelId)}"
+                  data-funnel="${escapeHtml(funnelLabel)}"
+                  data-bridge="${escapeHtml(topic.bubbleBridge || '')}"
+                  data-news-url="${escapeHtml(topic.sourceUrl || '')}"
+                  data-news-title="${escapeHtml(topic.trendTitle || '')}"
+                  data-news-source="${escapeHtml(topic.sourceName || '')}"
+                  data-news-date="${escapeHtml(topic.publishedAt || '')}"
+                  data-news-summary="${escapeHtml(topic.timingWhy || '')}">
+                  📋 Briefing (Chat)
+                </button>
+              </div>
             </div>
           `;
         }).join('')}
@@ -2191,8 +2303,26 @@ function renderCachedHotTopics() {
       document.getElementById('f_topic').value = btn.dataset.title;
       document.getElementById('f_qProblem').value = btn.dataset.bridge;
       updateModelRuleHint();
-      switchTab('tab-factory');
+      switchTab('tab-factory', 'out-script');
       showToast(`Notícia anexada com modelo ${bestModelObj?.code || bestModelId}! Gere sem pasta ou escolha no Passo 1.`, 'ok');
+    });
+  });
+
+  container.querySelectorAll('.copy-briefing-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const creator = getActiveCreator();
+      const briefing = [
+        `BRIEFING APROVADO PARA PRODUÇÃO (Instagram Agent / Antigravity)`,
+        `Criador: ${creator?.name || ''} (${creator?.handle || ''}) | Nicho: ${creator?.niche || ''}`,
+        `Fato real: ${btn.dataset.newsTitle} (${btn.dataset.newsSource || 'Portal'} · ${btn.dataset.newsDate || 'Recente'})`,
+        btn.dataset.newsUrl ? `Link fonte: ${btn.dataset.newsUrl}` : '',
+        `Resumo: ${btn.dataset.newsSummary || ''}`,
+        `Ponte para a bolha: ${btn.dataset.bridge || ''}`,
+        `Ângulo aprovado: ${btn.dataset.title || ''}`,
+        `Funil & Modelo: ${btn.dataset.funnel || ''} · ${btn.dataset.model || ''}`,
+        `Voz & Regras: PT-BR natural, zero travessões (—), proibido usar: ${creator?.forbiddenWords || 'oi gente'}`
+      ].filter(Boolean).join('\n');
+      await copyText(briefing);
     });
   });
 
@@ -2667,6 +2797,7 @@ function wireFactoryTab() {
           existingTitles,
           apiKey: state.settings.geminiKey,
           modelName: state.settings.geminiModel,
+          autoRoute: state.settings.autoRouteModel !== false,
           onStatus
         })
       );
@@ -2705,26 +2836,77 @@ function wireFactoryTab() {
     }
   });
 
-  // Insert random Viral Hook
-  document.getElementById('pickViralHookBtn').addEventListener('click', () => {
-    const hook = VIRAL_CODE.hooks[Math.floor(Math.random() * VIRAL_CODE.hooks.length)];
-    const topicEl = document.getElementById('f_topic');
-    topicEl.value = `${hook} ${topicEl.value}`.trim();
-    showToast('Gancho do Código Viral inserido!', 'ok');
+  // 26 Hook Formulas Interactive Picker (0 API)
+  document.getElementById('pickViralHookBtn')?.addEventListener('click', () => {
+    const picker = document.getElementById('hookPickerBox');
+    if (!picker) return;
+    if (picker.classList.contains('hidden')) {
+      renderHookFormulaDrawer();
+      picker.classList.remove('hidden');
+    } else {
+      picker.classList.add('hidden');
+    }
+  });
+
+  document.getElementById('closeHookPickerBtn')?.addEventListener('click', () => {
+    document.getElementById('hookPickerBox')?.classList.add('hidden');
   });
 
   // Generate Complete Episode
   document.getElementById('generateEpisodeBtn').addEventListener('click', handleGenerateEpisode);
 
-  // Script stats live counter
-  document.getElementById('o_script').addEventListener('input', updateScriptTimerBadge);
+  // Script, On-Screen & Caption live intelligence (0 API)
+  document.getElementById('o_script').addEventListener('input', (e) => {
+    updateScriptTimerBadge();
+    const clubInput = document.getElementById('club_scriptInput');
+    if (clubInput) clubInput.value = e.target.value;
+    updateTeleprompterText(e.target.value);
+  });
 
-  // Selected headline syncs with Cover Studio
+  document.getElementById('o_onScreenText')?.addEventListener('input', updateScriptIntelligenceUI);
+  document.getElementById('o_caption')?.addEventListener('input', updateCaptionLinterUI);
+  document.getElementById('cap_jobSelect')?.addEventListener('change', updateCaptionLinterUI);
+  document.getElementById('cap_keywordsInput')?.addEventListener('input', updateCaptionLinterUI);
+
+  document.getElementById('humanizeScriptBtn')?.addEventListener('click', () => {
+    const scriptEl = document.getElementById('o_script');
+    const captionEl = document.getElementById('o_caption');
+    const creator = getActiveCreator();
+    const scriptRes = humanizeTextPtBr(scriptEl.value, creator?.forbiddenWords || '');
+    const captionRes = humanizeTextPtBr(captionEl.value, creator?.forbiddenWords || '');
+    scriptEl.value = scriptRes.text;
+    captionEl.value = captionRes.text;
+    const clubInput = document.getElementById('club_scriptInput');
+    if (clubInput) clubInput.value = scriptRes.text;
+    updateTeleprompterText(scriptRes.text);
+    updateScriptTimerBadge();
+    updateCaptionLinterUI();
+    const totalFixes = (scriptRes.changes?.length || 0) + (captionRes.changes?.length || 0);
+    showToast(
+      totalFixes
+        ? `Humanizado em PT-BR (${totalFixes} ajustes de linguagem/pontuação aplicados)!`
+        : 'Roteiro e legenda já estão limpos em PT-BR natural!',
+      'ok'
+    );
+  });
+
+  document.getElementById('copyTeleprompterBtn')?.addEventListener('click', async () => {
+    const clean = stripScriptForTeleprompter(document.getElementById('o_script').value);
+    if (!clean) {
+      showToast('Gere ou escreva um roteiro primeiro.', 'err');
+      return;
+    }
+    await copyText(clean);
+    showToast('Roteiro limpo (sem colchetes) copiado para Teleprompter!', 'ok');
+  });
+
+  // Selected headline syncs with Cover Studio & Hook Score
   document.getElementById('o_selectedHeadline').addEventListener('input', (e) => {
     document.getElementById('cov_headline').value = e.target.value;
     syncHeadlineSpansAfterTextChange(e.target.value);
     renderCoverWordChips();
     updateCoverPreview();
+    updateHeadlineHookScore();
   });
 
   // Cover Studio live inputs & advanced typography
@@ -2826,19 +3008,23 @@ function wireFactoryTab() {
     showToast('Pronto para criar um novo episódio!', 'ok');
   });
 
-  // Send to Teleprompter / Club
+  // Send to Teleprompter / Club (inside integrated studio or direct scroll)
   document.getElementById('sendToTeleprompterBtn').addEventListener('click', () => {
     const script = document.getElementById('o_script').value;
-    document.getElementById('club_scriptInput').value = script;
+    const clubEl = document.getElementById('club_scriptInput');
+    if (clubEl) clubEl.value = script;
     updateTeleprompterText(script);
-    switchTab('tab-club');
+    switchTab('tab-factory', 'out-script');
+    document.getElementById('teleprompterCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 
   document.getElementById('sendToClubBtn').addEventListener('click', () => {
     const script = document.getElementById('o_script').value;
-    document.getElementById('club_scriptInput').value = script;
+    const clubEl = document.getElementById('club_scriptInput');
+    if (clubEl) clubEl.value = script;
     updateTeleprompterText(script);
-    switchTab('tab-club');
+    switchTab('tab-factory', 'out-script');
+    document.getElementById('clubAnalysisCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     document.getElementById('runClubAnalysisBtn').click();
   });
 }
@@ -2887,6 +3073,7 @@ async function handleGenerateEpisode() {
         driveWebhookUrl: getEffectiveDriveWebhook(state, activeCreator),
         apiKey: state.settings.geminiKey,
         modelName: state.settings.geminiModel,
+        autoRoute: state.settings.autoRouteModel !== false,
         onStatus
       })
     );
@@ -2897,6 +3084,11 @@ async function handleGenerateEpisode() {
     document.getElementById('o_caption').value = generated.caption || '';
     document.getElementById('o_editingPrompt').value = generated.editingPrompt || '';
     document.getElementById('o_coverImagePrompt').value = generated.coverImagePrompt || '';
+
+    const clubInputEl = document.getElementById('club_scriptInput');
+    if (clubInputEl) clubInputEl.value = generated.script || '';
+    updateTeleprompterText(generated.teleprompterScript || generated.script || '');
+    renderClubAuditSummary(generated.clubAudit || null, generated.generatedBy);
 
     if (generated.validation) {
       document.getElementById('f_qProblem').value = generated.validation.problem || '';
@@ -2916,6 +3108,8 @@ async function handleGenerateEpisode() {
     renderCoverSelectionPanel();
 
     updateScriptTimerBadge();
+    updateHeadlineHookScore();
+    updateCaptionLinterUI();
     await updateCoverPreview();
 
     // Auto-save into the series folder or "Sem Pasta Definida" immediately after generation
@@ -2936,8 +3130,10 @@ async function handleGenerateEpisode() {
       : '!';
     if (generated.fallbackReason) {
       showToast(`Google Gemini em pico de demanda — gerado via Contingência${savedSuffix}`, 'ok');
+    } else if (generated.fellBackFrom) {
+      showToast(`${formatModelDisplayName(generated.fellBackFrom)} ocupado — pacote gerado via ${generated.generatedBy}${savedSuffix}`, 'ok');
     } else {
-      showToast(`Pacote gerado via ${generated.generatedBy}${savedSuffix}`, 'ok');
+      showToast(`Pacote + Auditoria Clube IA gerado via ${generated.generatedBy}${savedSuffix}`, 'ok');
     }
   } catch (err) {
     showToast(`Erro ao gerar roteiro: ${err.message}`, 'err');
@@ -2967,6 +3163,7 @@ function renderHeadlineChips(headlines) {
       renderCoverWordChips();
       renderCoverSelectionPanel();
       updateCoverPreview();
+      updateHeadlineHookScore();
     });
   });
 }
@@ -2976,6 +3173,7 @@ function updateScriptTimerBadge() {
   const badge = document.getElementById('scriptTimerBadge');
   badge.textContent = `~${words} palavras • ~${secs}s`;
   badge.style.color = secs > 60 ? 'var(--red)' : 'var(--soft-accent)';
+  updateScriptIntelligenceUI();
 }
 
 function applyCoverTemplateDefaults(templateId, { preserveSpans = true } = {}) {
@@ -3563,6 +3761,13 @@ function loadEpisodeIntoFactory(ep) {
 
   renderSeriesPartsStrip();
   updateScriptTimerBadge();
+  updateHeadlineHookScore();
+  updateCaptionLinterUI();
+  const clubInputEl = document.getElementById('club_scriptInput');
+  if (clubInputEl) clubInputEl.value = ep.script || '';
+  updateTeleprompterText(ep.script || '');
+  document.getElementById('clubResultBox')?.classList.add('hidden');
+  document.getElementById('clubDiffBox')?.classList.add('hidden');
   updateCoverPreview();
 }
 
@@ -3624,6 +3829,13 @@ function clearFactoryFields({ keepSeriesFree = false } = {}) {
   renderCoverSelectionPanel();
   renderSeriesPartsStrip();
   updateScriptTimerBadge();
+  updateHeadlineHookScore();
+  updateCaptionLinterUI();
+  const clubInputEl = document.getElementById('club_scriptInput');
+  if (clubInputEl) clubInputEl.value = '';
+  updateTeleprompterText('');
+  document.getElementById('clubResultBox')?.classList.add('hidden');
+  document.getElementById('clubDiffBox')?.classList.add('hidden');
   updateCoverPreview();
 }
 
@@ -3722,6 +3934,7 @@ function wireClubAndTeleprompter() {
           modelId: document.getElementById('f_modelSelect').value,
           apiKey: state.settings.geminiKey,
           modelName: state.settings.geminiModel,
+          autoRoute: state.settings.autoRouteModel !== false,
           onStatus
         })
       );
@@ -3730,7 +3943,7 @@ function wireClubAndTeleprompter() {
       document.getElementById('clubDiffBox').classList.remove('hidden');
       document.getElementById('clubScoreValue').textContent = `${res.score}%`;
       const badge = document.getElementById('clubScoreBadge');
-      badge.textContent = res.score >= 70 ? '✅ Passou no Filtro 70% — Pode Gravar!' : '⚠️ Abaixo de 70% — Ajuste antes de gravar';
+      badge.textContent = res.score >= 85 ? '✅ Padrão Clube IA 85%+ — Pode Gravar!' : res.score >= 70 ? '⚠️ Entre 70% e 84% — Vale lapidar antes de gravar' : '❌ Abaixo de 70% — Ajuste antes de gravar';
       document.getElementById('clubVerdict').textContent = `${res.verdict} (${res.generatedBy})`;
 
       document.getElementById('clubKeepList').innerHTML = (res.keep || []).map((i) => `<li>${escapeHtml(i)}</li>`).join('');
@@ -3884,7 +4097,7 @@ function stopInlineTp() {
 }
 
 function updateTeleprompterText(raw) {
-  const clean = (raw || '').trim() || 'Carregue ou escreva um roteiro para gravar no Teleprompter.';
+  const clean = stripScriptForTeleprompter(raw) || 'Carregue ou escreva um roteiro para gravar no Teleprompter.';
   document.getElementById('tpContent').textContent = clean;
   document.getElementById('tpFsContent').textContent = clean;
 }
@@ -4085,7 +4298,7 @@ function bindEpisodeCardEvents(container, seriesList) {
       const ep = state.episodes.find((e) => e.id === btn.dataset.id);
       if (ep) {
         loadEpisodeIntoFactory(ep);
-        switchTab('tab-factory');
+        switchTab('tab-factory', 'out-script');
       }
     });
   });
@@ -4245,7 +4458,7 @@ function renderSeriesFolders() {
       clearFactoryFields();
       document.getElementById('f_partNumber').value = btn.dataset.next;
       updateModelRuleHint();
-      switchTab('tab-factory');
+      switchTab('tab-factory', 'out-script');
     });
   });
 
@@ -4325,7 +4538,7 @@ function renderCatalog() {
       document.getElementById('f_partNumber').value = btn.dataset.part;
       document.getElementById('f_topic').value = btn.dataset.topic;
       updateModelRuleHint();
-      switchTab('tab-factory');
+      switchTab('tab-factory', 'out-script');
       showToast('Ideia enviada para a Fábrica!', 'ok');
     });
   });
@@ -4409,4 +4622,639 @@ function renderFaqAccordion() {
       </div>
     </details>
   `).join('');
+}
+
+// ============================================================================
+// REELS LAB 2.0: IG-AGENT SUITE & INTELIGÊNCIA PT-BR (VERSÃO B)
+// ============================================================================
+
+function renderClubAuditSummary(clubAudit, generatedBy = '') {
+  const resultBox = document.getElementById('clubResultBox');
+  const diffBox = document.getElementById('clubDiffBox');
+  if (!resultBox) return;
+
+  if (!clubAudit || typeof clubAudit.score !== 'number') {
+    resultBox.classList.add('hidden');
+    diffBox?.classList.add('hidden');
+    return;
+  }
+
+  resultBox.classList.remove('hidden');
+  diffBox?.classList.add('hidden');
+  document.getElementById('clubScoreValue').textContent = `${clubAudit.score}%`;
+  const badge = document.getElementById('clubScoreBadge');
+  badge.textContent = clubAudit.score >= 85
+    ? '✅ Auto-auditoria Clube IA (85%+) — Pronto!'
+    : clubAudit.score >= 70
+    ? '⚠️ Auto-auditoria entre 70% e 84% — Pode lapidar'
+    : '❌ Abaixo de 70% — Clique em Auditar';
+  document.getElementById('clubVerdict').textContent = `${clubAudit.verdict || ''} ${generatedBy ? `(${generatedBy})` : ''}`.trim();
+  document.getElementById('clubKeepList').innerHTML = (clubAudit.keep || []).map((i) => `<li>${escapeHtml(i)}</li>`).join('');
+  document.getElementById('clubAdjustList').innerHTML = (clubAudit.adjust || []).map((i) => `<li>${escapeHtml(i)}</li>`).join('');
+  document.getElementById('clubBlockerList').innerHTML = (clubAudit.blockers || []).map((i) => `<li>${escapeHtml(i)}</li>`).join('');
+}
+
+function updateScriptIntelligenceUI() {
+  const scriptEl = document.getElementById('o_script');
+  const onScreenEl = document.getElementById('o_onScreenText');
+  const safeHintEl = document.getElementById('onScreenSafeHint');
+  const beatEl = document.getElementById('beatTimerSummary');
+  const humanBadge = document.getElementById('humanScoreBadge');
+  const humanDetails = document.getElementById('humanScoreDetails');
+  const creator = getActiveCreator();
+
+  if (onScreenEl && safeHintEl) {
+    const words = (onScreenEl.value || '').trim().split(/\s+/).filter(Boolean).length;
+    safeHintEl.textContent = words <= 6
+      ? `${words} pal. • ideal até 6 pal. (zona segura y=230..1440)`
+      : `${words} pal. • ⚠️ tente encurtar para até 6 pal.`;
+    safeHintEl.style.color = words > 8 ? 'var(--red)' : 'var(--muted)';
+  }
+
+  const rawScript = scriptEl?.value || '';
+  if (beatEl) {
+    const beats = analyzeBeatsOptional(rawScript);
+    if (!beats.totalWords) {
+      beatEl.textContent = '';
+    } else if (beats.blocks.length) {
+      beatEl.textContent = `⏱️ Ritmo opcional: ${beats.blocks.map((b) => `${b.label} ~${b.secs}s`).join(' • ')}`;
+    } else {
+      beatEl.textContent = `⏱️ Leitura corrida: ~${beats.totalWords} pal. (~${beats.totalSeconds}s)`;
+    }
+  }
+
+  if (humanBadge && humanDetails) {
+    const rep = detectHumanScorePtBr(rawScript, creator?.forbiddenWords || '');
+    humanBadge.textContent = `Humano: ${rep.overall}% (${rep.verdict})`;
+    humanBadge.style.color = rep.overall >= 85 ? 'var(--green)' : rep.overall >= 70 ? 'var(--orange)' : 'var(--red)';
+    if (rep.warnings.length && rawScript.trim()) {
+      humanDetails.textContent = `💡 ${rep.warnings[0]}`;
+    } else if (rawScript.trim()) {
+      humanDetails.textContent = `Ritmo ${rep.checks.ritmo}% • Especificidade ${rep.checks.especificidade}% • Assinatura ${rep.checks.assinatura}% • Voz PT-BR ${rep.checks.voz}%`;
+    } else {
+      humanDetails.textContent = '';
+    }
+  }
+}
+
+function updateHeadlineHookScore() {
+  const badge = document.getElementById('headlineHookScoreBadge');
+  const hl = document.getElementById('o_selectedHeadline')?.value || '';
+  if (!badge) return;
+  if (!hl.trim()) {
+    badge.textContent = 'Hook Score: --';
+    badge.style.color = '';
+    return;
+  }
+  const scored = scoreHookPtBr(hl);
+  badge.textContent = `Hook ${scored.score}/20 • ${scored.formula.split(' ')[0]}`;
+  badge.title = `${scored.formula} (${scored.label})`;
+  badge.style.color = scored.score >= 15 ? 'var(--green)' : scored.score >= 11 ? 'var(--orange)' : 'var(--red)';
+}
+
+function updateCaptionLinterUI() {
+  const capEl = document.getElementById('o_caption');
+  const previewEl = document.getElementById('cap_preview125');
+  const badgesEl = document.getElementById('cap_lintBadges');
+  const issuesEl = document.getElementById('cap_lintIssues');
+  if (!capEl || !previewEl || !badgesEl || !issuesEl) return;
+
+  const job = document.getElementById('cap_jobSelect')?.value || 'A';
+  const keywords = document.getElementById('cap_keywordsInput')?.value || '';
+  const lint = lintCaptionPtBr(capEl.value, { job, keywords });
+
+  previewEl.textContent = lint.visible125
+    ? `${lint.visible125}${capEl.value.trim().length > 125 ? ' ... mais' : ''}`
+    : 'Sua 1ª linha aparecerá aqui como prévia do corte "... mais" do feed.';
+
+  const statusColor = lint.status === 'PRONTO' ? 'var(--green)' : lint.status === 'AJUSTAR' ? 'var(--orange)' : 'var(--red)';
+  badgesEl.innerHTML = `
+    <span class="badge-pill" style="color:${statusColor};">${escapeHtml(lint.status)}</span>
+    <span class="badge-pill">${lint.firstLineLen}/125 chars</span>
+    <span class="badge-pill">${lint.hashtagCount} hashtags</span>
+    <span class="badge-pill">CTA: ${lint.ctaMatches.length}</span>
+  `;
+
+  issuesEl.innerHTML = [
+    ...lint.issues.map((m) => `<div class="lint-line lint-err">⚠️ ${escapeHtml(m)}</div>`),
+    ...lint.passes.map((m) => `<div class="lint-line lint-ok">✓ ${escapeHtml(m)}</div>`)
+  ].join('');
+}
+
+function renderHookFormulaDrawer() {
+  const listEl = document.getElementById('hookFormulaList');
+  if (!listEl) return;
+  listEl.innerHTML = HOOK_FORMULAS.map((f) => `
+    <button type="button" class="hook-formula-item" data-template="${escapeHtml(f.template)}">
+      <div class="hook-formula-top">
+        <strong>#${f.id} ${escapeHtml(f.name)}</strong>
+        <span class="badge-pill">${escapeHtml(f.bestFor)}</span>
+      </div>
+      <div class="muted-xs mt-4">${escapeHtml(f.example)}</div>
+    </button>
+  `).join('');
+
+  listEl.querySelectorAll('.hook-formula-item').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const topicEl = document.getElementById('f_topic');
+      const tpl = btn.dataset.template || '';
+      topicEl.value = topicEl.value.trim() ? `${tpl} — Tema: ${topicEl.value.trim()}` : tpl;
+      document.getElementById('hookPickerBox')?.classList.add('hidden');
+      showToast('Fórmula inserida no campo Tema! Personalize entre colchetes.', 'ok');
+    });
+  });
+}
+
+function renderCarouselPreview() {
+  const canvas = document.getElementById('car_canvas');
+  const listEl = document.getElementById('car_slidesList');
+  if (!canvas || !listEl) return;
+
+  const creator = getActiveCreator();
+  const theme = document.getElementById('car_themeSelect')?.value || 'light';
+  const accentColor = creator?.brandColor || '#5E5CE6';
+  const handle = creator?.handle || '@criador';
+
+  if (!currentCarouselSlides.length) {
+    listEl.innerHTML = '<p class="muted-sm">Gere um carrossel acima ou puxe o tema do roteiro atual.</p>';
+    renderCarouselSlideCanvas(canvas, {
+      title: 'Carrossel 1080×1350',
+      body: 'Gere seus slides estratégicos em PT-BR e baixe todos os PNGs prontos.',
+      slideIndex: 0,
+      totalSlides: 1,
+      handle,
+      accentColor,
+      theme,
+      isCover: true
+    });
+    return;
+  }
+
+  activeCarouselSlideIdx = Math.max(0, Math.min(activeCarouselSlideIdx, currentCarouselSlides.length - 1));
+  const cur = currentCarouselSlides[activeCarouselSlideIdx];
+
+  renderCarouselSlideCanvas(canvas, {
+    title: cur.title || '',
+    body: cur.body || '',
+    slideIndex: activeCarouselSlideIdx,
+    totalSlides: currentCarouselSlides.length,
+    handle,
+    accentColor,
+    theme,
+    isCover: Boolean(cur.isCover),
+    isCta: Boolean(cur.isCta)
+  });
+
+  listEl.innerHTML = currentCarouselSlides.map((s, idx) => `
+    <div class="carousel-slide-card ${idx === activeCarouselSlideIdx ? 'active' : ''}" data-idx="${idx}">
+      <div class="label-between">
+        <strong>Slide ${idx + 1} ${s.isCover ? '(Capa)' : s.isCta ? '(CTA)' : ''}</strong>
+        <button type="button" class="btn btn-secondary btn-xs car-select-btn" data-idx="${idx}">👁️ Preview</button>
+      </div>
+      <input type="text" class="input mt-6 car-edit-title" data-idx="${idx}" value="${escapeHtml(s.title || '')}" placeholder="Título do slide" />
+      <textarea class="input mt-6 car-edit-body" data-idx="${idx}" rows="2" placeholder="Texto do slide">${escapeHtml(s.body || '')}</textarea>
+    </div>
+  `).join('');
+
+  listEl.querySelectorAll('.car-select-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeCarouselSlideIdx = Number(btn.dataset.idx);
+      renderCarouselPreview();
+    });
+  });
+  listEl.querySelectorAll('.car-edit-title').forEach((inp) => {
+    inp.addEventListener('input', (e) => {
+      const idx = Number(e.target.dataset.idx);
+      currentCarouselSlides[idx].title = e.target.value;
+      activeCarouselSlideIdx = idx;
+      renderCarouselSlideCanvas(canvas, {
+        ...currentCarouselSlides[idx],
+        slideIndex: idx,
+        totalSlides: currentCarouselSlides.length,
+        handle,
+        accentColor,
+        theme
+      });
+    });
+  });
+  listEl.querySelectorAll('.car-edit-body').forEach((ta) => {
+    ta.addEventListener('input', (e) => {
+      const idx = Number(e.target.dataset.idx);
+      currentCarouselSlides[idx].body = e.target.value;
+      activeCarouselSlideIdx = idx;
+      renderCarouselSlideCanvas(canvas, {
+        ...currentCarouselSlides[idx],
+        slideIndex: idx,
+        totalSlides: currentCarouselSlides.length,
+        handle,
+        accentColor,
+        theme
+      });
+    });
+  });
+}
+
+function renderSwipeFile() {
+  const listEl = document.getElementById('swipe_list');
+  if (!listEl) return;
+  const items = Array.isArray(state.swipeFile) ? state.swipeFile : [];
+  if (!items.length) {
+    listEl.innerHTML = '<p class="muted-sm">Nenhum gancho salvo ainda. Cole um gancho de referência acima para classificar e salvar.</p>';
+    return;
+  }
+
+  listEl.innerHTML = items.map((item) => `
+    <div class="swipe-item-card">
+      <div class="label-between">
+        <span class="badge-pill">${escapeHtml(item.formula || 'Fórmula')} • ${item.score || 0}/20</span>
+        <span class="muted-xs">${escapeHtml(item.source || '')}</span>
+      </div>
+      <div class="mt-6"><strong>"${escapeHtml(item.hook)}"</strong></div>
+      ${item.notes ? `<div class="muted-xs mt-4">💡 ${escapeHtml(item.notes)}</div>` : ''}
+      <div class="inline-controls mt-8">
+        <button type="button" class="btn btn-gradient btn-xs use-swipe-btn" data-hook="${escapeHtml(item.hook)}">🏭 Usar na Fábrica</button>
+        <button type="button" class="btn btn-danger-outline btn-xs del-swipe-btn" data-id="${escapeHtml(item.id)}">✕</button>
+      </div>
+    </div>
+  `).join('');
+
+  listEl.querySelectorAll('.use-swipe-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.getElementById('f_topic').value = btn.dataset.hook || '';
+      switchTab('tab-factory', 'out-script');
+      showToast('Gancho do Swipe File enviado para a Fábrica!', 'ok');
+    });
+  });
+
+  listEl.querySelectorAll('.del-swipe-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      state.swipeFile = (state.swipeFile || []).filter((i) => i.id !== btn.dataset.id);
+      await persist();
+      renderSwipeFile();
+    });
+  });
+}
+
+const DAILY_ENGAGE_ITEMS = [
+  { key: 'replies', label: 'Responder comentários novos com pergunta aberta (15 min)' },
+  { key: 'dms', label: 'Responder Directs e entregas de palavra-chave do dia' },
+  { key: 'peers', label: 'Comentar com opinião real em 5 perfis do nicho' },
+  { key: 'stories', label: 'Publicar sequência de Stories com 1 sticker de interação' },
+  { key: 'cta', label: 'Conferir se o post de hoje tem CTA único e 1ª linha limpa' }
+];
+
+function renderDailyEngagementChecklist() {
+  const box = document.getElementById('dailyEngagementChecklist');
+  if (!box) return;
+  const todayKey = new Date().toISOString().slice(0, 10);
+  const doneMap = (state.dailyEngagement && state.dailyEngagement[todayKey]) || {};
+
+  box.innerHTML = DAILY_ENGAGE_ITEMS.map((item) => `
+    <label class="daily-check-item ${doneMap[item.key] ? 'done' : ''}">
+      <input type="checkbox" class="daily-engage-cb" data-key="${item.key}" ${doneMap[item.key] ? 'checked' : ''} />
+      <span>${escapeHtml(item.label)}</span>
+    </label>
+  `).join('');
+
+  box.querySelectorAll('.daily-engage-cb').forEach((cb) => {
+    cb.addEventListener('change', async () => {
+      state.dailyEngagement = state.dailyEngagement || {};
+      state.dailyEngagement[todayKey] = state.dailyEngagement[todayKey] || {};
+      state.dailyEngagement[todayKey][cb.dataset.key] = cb.checked;
+      await persist();
+      renderDailyEngagementChecklist();
+    });
+  });
+}
+
+function wireIgAgentFeatures() {
+  // Carousel 4:5 Studio
+  document.getElementById('car_themeSelect')?.addEventListener('change', renderCarouselPreview);
+
+  document.getElementById('car_useCurrentScriptBtn')?.addEventListener('click', () => {
+    const title = document.getElementById('o_title')?.value.trim() || document.getElementById('f_topic')?.value.trim();
+    if (!title) {
+      showToast('Preencha ou gere um roteiro primeiro para puxar o tema.', 'err');
+      return;
+    }
+    const topicEl = document.getElementById('car_topicInput');
+    if (topicEl) topicEl.value = title;
+    showToast('Tema puxado do roteiro atual!', 'ok');
+  });
+
+  document.getElementById('car_generateBtn')?.addEventListener('click', async () => {
+    const btn = document.getElementById('car_generateBtn');
+    const topic = document.getElementById('car_topicInput')?.value.trim()
+      || document.getElementById('o_title')?.value.trim()
+      || document.getElementById('f_topic')?.value.trim();
+    if (!topic) {
+      showToast('Informe um tema para o carrossel.', 'err');
+      return;
+    }
+    try {
+      const res = await runWithStatusTicker(btn, 'Gerando Carrossel...', (onStatus) =>
+        generateCarouselSlides({
+          creator: getActiveCreator(),
+          topic,
+          sourceScript: document.getElementById('o_script')?.value || '',
+          slideCount: Number(document.getElementById('car_slideCount')?.value || 6),
+          apiKey: state.settings.geminiKey,
+          modelName: state.settings.geminiModel,
+          autoRoute: state.settings.autoRouteModel !== false,
+          onStatus
+        })
+      );
+      currentCarouselSlides = res.slides || [];
+      activeCarouselSlideIdx = 0;
+      renderCarouselPreview();
+      document.getElementById('car_downloadAllBtn')?.classList.toggle('hidden', !currentCarouselSlides.length);
+      const capBox = document.getElementById('car_captionBox');
+      if (capBox) {
+        if (res.caption) {
+          capBox.innerHTML = `<strong>Legenda sugerida (${escapeHtml(res.generatedBy)}):</strong><pre class="ep-preview-script mt-6">${escapeHtml(res.caption)}</pre><button type="button" class="btn btn-secondary btn-xs mt-8" id="car_copyCapBtn">📋 Copiar Legenda do Carrossel</button>`;
+          capBox.classList.remove('hidden');
+          document.getElementById('car_copyCapBtn')?.addEventListener('click', () => copyText(res.caption));
+        } else {
+          capBox.classList.add('hidden');
+        }
+      }
+      showToast(`Carrossel gerado (${currentCarouselSlides.length} slides) via ${res.generatedBy}!`, 'ok');
+    } catch (err) {
+      showToast(err.message, 'err');
+    }
+  });
+
+  document.getElementById('car_downloadAllBtn')?.addEventListener('click', async () => {
+    if (!currentCarouselSlides.length) return;
+    const canvas = document.getElementById('car_canvas');
+    const creator = getActiveCreator();
+    const theme = document.getElementById('car_themeSelect')?.value || 'light';
+    const accentColor = creator?.brandColor || '#5E5CE6';
+    const handle = creator?.handle || '@criador';
+
+    for (let i = 0; i < currentCarouselSlides.length; i++) {
+      const s = currentCarouselSlides[i];
+      renderCarouselSlideCanvas(canvas, {
+        title: s.title || '',
+        body: s.body || '',
+        slideIndex: i,
+        totalSlides: currentCarouselSlides.length,
+        handle,
+        accentColor,
+        theme,
+        isCover: Boolean(s.isCover),
+        isCta: Boolean(s.isCta)
+      });
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+      if (blob) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `carrossel-slide-${String(i + 1).padStart(2, '0')}.png`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1200);
+      }
+      await new Promise((r) => setTimeout(r, 220));
+    }
+    renderCarouselPreview();
+    showToast(`${currentCarouselSlides.length} slides PNG (1080×1350) exportados!`, 'ok');
+  });
+
+  // Stories Sequence
+  document.getElementById('st_generateBtn')?.addEventListener('click', async () => {
+    const btn = document.getElementById('st_generateBtn');
+    const listEl = document.getElementById('st_framesList');
+    try {
+      const res = await runWithStatusTicker(btn, 'Gerando Stories...', (onStatus) =>
+        generateStoriesSequence({
+          creator: getActiveCreator(),
+          goal: document.getElementById('st_goalInput')?.value || 'Conexão + Direct',
+          topic: document.getElementById('st_topicInput')?.value.trim() || document.getElementById('o_title')?.value.trim() || '',
+          apiKey: state.settings.geminiKey,
+          modelName: state.settings.geminiModel,
+          autoRoute: state.settings.autoRouteModel !== false,
+          onStatus
+        })
+      );
+      listEl.innerHTML = (res.frames || []).map((f) => `
+        <div class="sub-card" style="margin-bottom:0;">
+          <div class="label-between">
+            <strong>Story ${escapeHtml(String(f.frame || ''))}</strong>
+            <span class="badge-pill">${escapeHtml(f.sticker || 'Sem sticker')}</span>
+          </div>
+          <p class="mt-6">${escapeHtml(f.text || '')}</p>
+          <button type="button" class="btn btn-secondary btn-xs mt-8 copy-story-btn" data-text="${escapeHtml(f.text || '')}">📋 Copiar Texto</button>
+        </div>
+      `).join('');
+      listEl.querySelectorAll('.copy-story-btn').forEach((b) => {
+        b.addEventListener('click', () => copyText(b.dataset.text || ''));
+      });
+      showToast(`Sequência de Stories gerada via ${res.generatedBy}!`, 'ok');
+    } catch (err) {
+      showToast(err.message, 'err');
+    }
+  });
+
+  // Engagement (Comments, Replies, DM)
+  document.getElementById('eng_generateBtn')?.addEventListener('click', async () => {
+    const btn = document.getElementById('eng_generateBtn');
+    const listEl = document.getElementById('eng_resultsList');
+    try {
+      const res = await runWithStatusTicker(btn, 'Gerando opções...', (onStatus) =>
+        generateEngagementPack({
+          creator: getActiveCreator(),
+          mode: document.getElementById('eng_modeSelect')?.value || 'comment',
+          contextText: document.getElementById('eng_contextInput')?.value || '',
+          apiKey: state.settings.geminiKey,
+          modelName: state.settings.geminiModel,
+          autoRoute: state.settings.autoRouteModel !== false,
+          onStatus
+        })
+      );
+      listEl.innerHTML = (res.options || []).map((opt) => `
+        <div class="sub-card" style="margin-bottom:0;">
+          <div class="label-between">
+            <strong>${escapeHtml(opt.label || 'Opção')}</strong>
+            <button type="button" class="btn btn-secondary btn-xs copy-eng-btn" data-text="${escapeHtml(opt.text || '')}">📋 Copiar</button>
+          </div>
+          <p class="mt-6">${escapeHtml(opt.text || '')}</p>
+        </div>
+      `).join('');
+      listEl.querySelectorAll('.copy-eng-btn').forEach((b) => {
+        b.addEventListener('click', () => copyText(b.dataset.text || ''));
+      });
+      showToast(`3 opções humanizadas geradas via ${res.generatedBy}!`, 'ok');
+    } catch (err) {
+      showToast(err.message, 'err');
+    }
+  });
+
+  // Repurpose Long Asset -> 5 pautas (approve before writing scripts)
+  document.getElementById('rep_generateBtn')?.addEventListener('click', async () => {
+    const btn = document.getElementById('rep_generateBtn');
+    const box = document.getElementById('rep_resultsBox');
+    try {
+      const res = await runWithStatusTicker(btn, 'Extraindo pautas...', (onStatus) =>
+        repurposeLongContent({
+          creator: getActiveCreator(),
+          rawText: document.getElementById('rep_rawText')?.value || '',
+          apiKey: state.settings.geminiKey,
+          modelName: state.settings.geminiModel,
+          autoRoute: state.settings.autoRouteModel !== false,
+          onStatus
+        })
+      );
+      box.innerHTML = (res.ideas || []).map((idea) => `
+        <div class="radar-card">
+          <div class="label-between">
+            <span class="badge-pill">${escapeHtml(idea.format || 'Reels')}</span>
+            <span class="muted-xs">${escapeHtml(res.generatedBy || '')}</span>
+          </div>
+          <h4>${escapeHtml(idea.title || '')}</h4>
+          <p><strong>Base:</strong> ${escapeHtml(idea.bridge || '')}</p>
+          <p class="muted-xs"><strong>Execução:</strong> ${escapeHtml(idea.angle || '')}</p>
+          <button type="button" class="btn btn-gradient btn-sm mt-8 use-rep-idea-btn"
+            data-title="${escapeHtml(idea.title || '')}"
+            data-model="${escapeHtml(idea.modelId || 'codigo_viral')}"
+            data-bridge="${escapeHtml(idea.bridge || '')}"
+            data-angle="${escapeHtml(idea.angle || '')}"
+            data-format="${escapeHtml(idea.format || '')}">
+            🏭 Enviar para Fábrica / Carrossel
+          </button>
+        </div>
+      `).join('');
+
+      box.querySelectorAll('.use-rep-idea-btn').forEach((b) => {
+        b.addEventListener('click', () => {
+          const fmt = (b.dataset.format || '').toLowerCase();
+          if (fmt.includes('carrossel')) {
+            const topEl = document.getElementById('car_topicInput');
+            if (topEl) topEl.value = b.dataset.title || '';
+            switchTab('tab-factory', 'out-carousel');
+            showToast('Pauta enviada para o Carrossel 4:5!', 'ok');
+          } else {
+            clearFactoryFields({ keepSeriesFree: true });
+            document.getElementById('f_modelSelect').value = detectBestSeriesModelId({
+              title: b.dataset.title || '',
+              suggestedModelId: b.dataset.model || '',
+              bridge: b.dataset.bridge || ''
+            });
+            document.getElementById('f_topic').value = b.dataset.title || '';
+            document.getElementById('f_qProblem').value = b.dataset.bridge || '';
+            document.getElementById('f_qLearn').value = b.dataset.angle || '';
+            updateModelRuleHint();
+            switchTab('tab-factory', 'out-script');
+            showToast('Pauta aprovada e carregada na Fábrica!', 'ok');
+          }
+        });
+      });
+    } catch (err) {
+      showToast(err.message, 'err');
+    }
+  });
+
+  // Swipe File & Hook Score
+  document.getElementById('swipe_analyzeSaveBtn')?.addEventListener('click', async () => {
+    const hook = document.getElementById('swipe_hookInput')?.value.trim() || '';
+    if (!hook) {
+      showToast('Cole um gancho de referência primeiro.', 'err');
+      return;
+    }
+    const source = document.getElementById('swipe_sourceInput')?.value.trim() || '';
+    const notes = document.getElementById('swipe_notesInput')?.value.trim() || '';
+    const scored = scoreHookPtBr(hook);
+
+    const preview = document.getElementById('swipe_previewBox');
+    if (preview) {
+      preview.classList.remove('hidden');
+      preview.innerHTML = `
+        <strong>Hook Score: ${scored.score}/20 (${escapeHtml(scored.label)})</strong>
+        <div class="muted-xs mt-4">Fórmula detectada: <strong>${escapeHtml(scored.formula)}</strong></div>
+        <div class="muted-xs mt-4">${escapeHtml((scored.notes || []).join(' • '))}</div>
+      `;
+    }
+
+    state.swipeFile = state.swipeFile || [];
+    state.swipeFile.unshift({
+      id: `sw_${Date.now()}`,
+      hook,
+      source,
+      notes,
+      score: scored.score,
+      formula: scored.formula,
+      createdAt: new Date().toISOString()
+    });
+    await persist();
+    renderSwipeFile();
+    document.getElementById('swipe_hookInput').value = '';
+    document.getElementById('swipe_notesInput').value = '';
+    showToast('Gancho classificado e salvo no Swipe File!', 'ok');
+  });
+
+  // Profile Audit (0-100)
+  document.getElementById('prof_auditBtn')?.addEventListener('click', async () => {
+    const btn = document.getElementById('prof_auditBtn');
+    const box = document.getElementById('prof_resultBox');
+    try {
+      const res = await runWithStatusTicker(btn, 'Auditando Perfil...', (onStatus) =>
+        auditInstagramProfile({
+          creator: getActiveCreator(),
+          profileText: document.getElementById('prof_input')?.value || '',
+          apiKey: state.settings.geminiKey,
+          modelName: state.settings.geminiModel,
+          autoRoute: state.settings.autoRouteModel !== false,
+          onStatus
+        })
+      );
+      box.classList.remove('hidden');
+      box.innerHTML = `
+        <div class="label-between">
+          <strong>Nota do Perfil: ${escapeHtml(String(res.score || 0))}/100</strong>
+          <span class="badge-pill">${escapeHtml(res.generatedBy || '')}</span>
+        </div>
+        <p class="muted-sm mt-6">${escapeHtml(res.summary || '')}</p>
+        <div class="mt-8"><strong>O que corrigir:</strong><ul>${(res.fixes || []).map((f) => `<li>${escapeHtml(f)}</li>`).join('')}</ul></div>
+        <div class="mt-8"><strong>Nome SEO sugerido:</strong> <code>${escapeHtml(res.rewrittenName || '')}</code></div>
+        <div class="mt-8"><strong>Bio reescrita:</strong><pre class="ep-preview-script mt-4">${escapeHtml(res.rewrittenBio || '')}</pre></div>
+      `;
+      showToast('Auditoria de perfil concluída!', 'ok');
+    } catch (err) {
+      showToast(err.message, 'err');
+    }
+  });
+
+  // Insights Post-Mortem Audit
+  document.getElementById('ins_auditBtn')?.addEventListener('click', async () => {
+    const btn = document.getElementById('ins_auditBtn');
+    const box = document.getElementById('ins_resultBox');
+    try {
+      const res = await runWithStatusTicker(btn, 'Auditando Métricas...', (onStatus) =>
+        auditInstagramInsights({
+          creator: getActiveCreator(),
+          insightsText: document.getElementById('ins_input')?.value || '',
+          apiKey: state.settings.geminiKey,
+          modelName: state.settings.geminiModel,
+          autoRoute: state.settings.autoRouteModel !== false,
+          onStatus
+        })
+      );
+      box.classList.remove('hidden');
+      box.innerHTML = `
+        <div class="label-between">
+          <strong>Diagnóstico de Conteúdo</strong>
+          <span class="badge-pill">${escapeHtml(res.generatedBy || '')}</span>
+        </div>
+        <div class="mt-8"><strong>✅ O que está funcionando:</strong><ul>${(res.working || []).map((w) => `<li>${escapeHtml(w)}</li>`).join('')}</ul></div>
+        <div class="mt-8"><strong>🛑 O que parar de fazer:</strong><ul>${(res.stopDoing || []).map((s) => `<li>${escapeHtml(s)}</li>`).join('')}</ul></div>
+        <div class="mt-8"><strong>🎯 Próximos passos (7 dias):</strong><ul>${(res.nextMoves || []).map((n) => `<li>${escapeHtml(n)}</li>`).join('')}</ul></div>
+      `;
+      showToast('Auditoria de métricas concluída!', 'ok');
+    } catch (err) {
+      showToast(err.message, 'err');
+    }
+  });
+
+  renderCarouselPreview();
 }

@@ -2488,3 +2488,165 @@ body { padding: 18px 22px; }
     position: static;
   }
 }
+
+/* ============================================================================
+   REELS LAB 2.0: IG-AGENT SUITE, LINTER 125 CHARS, CARROSSEL 4:5 & RADAR UNIFICADO
+   ============================================================================ */
+
+.hook-formula-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 8px;
+  max-height: 280px;
+  overflow-y: auto;
+  margin-top: 8px;
+  padding-right: 4px;
+}
+
+.hook-formula-item {
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.hook-formula-item:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.hook-formula-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.82rem;
+}
+
+.caption-preview-box {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px dashed var(--border);
+  background: var(--bg-soft, rgba(148, 163, 184, 0.08));
+}
+
+.caption-preview-text {
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--text);
+  word-break: break-word;
+}
+
+.lint-line {
+  font-size: 0.8rem;
+  padding: 4px 8px;
+  border-radius: 8px;
+  margin-top: 4px;
+}
+
+.lint-line.lint-err {
+  color: var(--red);
+  background: rgba(239, 68, 68, 0.08);
+}
+
+.lint-line.lint-ok {
+  color: var(--green);
+  background: rgba(34, 197, 94, 0.08);
+}
+
+.carousel-builder-grid {
+  display: grid;
+  grid-template-columns: 1.2fr 0.9fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.carousel-slides-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 560px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.carousel-slide-card {
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--card);
+}
+
+.carousel-slide-card.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(94, 92, 230, 0.16);
+}
+
+.carousel-canvas-wrap {
+  position: sticky;
+  top: 76px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.carousel-canvas {
+  width: 100%;
+  max-width: 340px;
+  aspect-ratio: 4 / 5;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
+}
+
+.stories-list,
+.engage-results-list,
+.swipe-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.swipe-item-card {
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--card);
+}
+
+.engage-checklist-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+}
+
+.daily-check-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  cursor: pointer;
+  font-size: 0.86rem;
+}
+
+.daily-check-item.done {
+  opacity: 0.65;
+  text-decoration: line-through;
+}
+
+@media (max-width: 900px) {
+  .carousel-builder-grid {
+    grid-template-columns: 1fr;
+  }
+  .carousel-canvas-wrap {
+    position: static;
+  }
+}

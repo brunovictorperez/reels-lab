@@ -1,4 +1,4 @@
-const CACHE_NAME = 'reels-lab-v16';
+const CACHE_NAME = 'reels-lab-v17';
 const ASSETS = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const ASSETS = [
   './icon-512.png',
   './js/data-professions.js',
   './js/storage.js',
+  './js/ig-agent.js',
   './js/gemini.js',
   './js/cover-studio.js',
   './js/app.js'

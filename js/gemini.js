@@ -4,6 +4,7 @@
  */
 
 import { SERIES_MODELS, VIRAL_CODE } from './data-professions.js';
+import { humanizeTextPtBr, stripScriptForTeleprompter } from './ig-agent.js';
 
 const BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 
@@ -40,7 +41,7 @@ function cleanJsonResponse(text) {
   return JSON.parse(cleaned.slice(start, end + 1));
 }
 
-const REQUEST_TIMEOUT_MS = 35000;
+const REQUEST_TIMEOUT_MS = 22000;
 let discoveredModelsCache = { key: '', models: [], categorized: null };
 
 async function fetchWithTimeout(url, options = {}, timeoutMs = REQUEST_TIMEOUT_MS) {
@@ -692,10 +693,40 @@ export async function listAvailableApiModels(apiKey) {
 }
 
 export const GEMINI_RETRY_CONFIG = {
-  maxAttempts: 10,
-  baseDelayMs: 1500,
-  maxDelayMs: 10000
+  maxAttempts: 2,
+  baseDelayMs: 1200,
+  maxDelayMs: 4000
 };
+
+const FAST_TASK_TYPES = new Set(['radar', 'ideas', 'dna', 'engagement']);
+const FALLBACK_CHAIN = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
+
+function buildModelExecutionQueue({ modelName = 'gemini-4-hydrogen', taskType = 'creative', autoRoute = true }) {
+  const primary = resolveSelectedModel(modelName);
+  if (!autoRoute) return [primary];
+
+  const isFast = FAST_TASK_TYPES.has(taskType);
+  const rawQueue = isFast
+    ? ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.8-flash', primary]
+    : [primary, ...FALLBACK_CHAIN];
+
+  const seen = new Set();
+  const ptDay = getPacificDateKey();
+  const store = readRateLimitStore();
+
+  const unique = [];
+  for (const m of rawQueue) {
+    const id = resolveSelectedModel(m);
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    unique.push(id);
+  }
+
+  // Move modelos já marcados como cota diária esgotada hoje para o fim da fila
+  const available = unique.filter((id) => store.models?.[id]?.dailyBlockedPtDay !== ptDay);
+  const blocked = unique.filter((id) => store.models?.[id]?.dailyBlockedPtDay === ptDay);
+  return available.length ? [...available, ...blocked] : unique;
+}
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -714,136 +745,162 @@ function computeRetryDelayMs(attempt, retryAfterHeader = null) {
   return Math.min(maxDelayMs, Math.max(0, jittered));
 }
 
-async function callGemini({ apiKey, modelName = 'gemini-4-hydrogen', prompt, systemInstruction = '', useSearch = false, expectJson = true, onStatus = null }) {
+async function callGemini({ apiKey, modelName = 'gemini-4-hydrogen', taskType = 'creative', autoRoute = true, prompt, systemInstruction = '', useSearch = false, expectJson = true, onStatus = null }) {
   if (!apiKey) {
     throw new Error('NO_API_KEY');
   }
 
-  const model = resolveSelectedModel(modelName);
-  const modelLabel = formatModelDisplayName(model);
-  const maxAttempts = Math.max(1, Number(GEMINI_RETRY_CONFIG.maxAttempts) || 10);
+  const queue = buildModelExecutionQueue({ modelName, taskType, autoRoute });
+  const initialModel = queue[0];
+  const maxAttempts = Math.max(1, Number(GEMINI_RETRY_CONFIG.maxAttempts) || 2);
   let lastError = null;
 
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    if (typeof onStatus === 'function') {
-      onStatus(attempt === 1 ? modelLabel : `${modelLabel} · Alta demanda, insistindo...`);
-    }
+  for (let qIdx = 0; qIdx < queue.length; qIdx++) {
+    const model = queue[qIdx];
+    const modelLabel = formatModelDisplayName(model);
+    const hasNextModel = qIdx < queue.length - 1;
 
-    try {
-      const body = {
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: {
-          temperature: 0.78
-        }
-      };
-
-      if (systemInstruction) {
-        body.systemInstruction = { parts: [{ text: systemInstruction }] };
-      }
-      if (useSearch) {
-        body.tools = [{ googleSearch: {} }];
-      } else if (expectJson) {
-        body.generationConfig.responseMimeType = 'application/json';
-      }
-
-      const res = await fetchWithTimeout(`${BASE_URL}/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
-      }, REQUEST_TIMEOUT_MS);
-
-      const data = await res.json();
-      if (!res.ok) {
-        const msg = data?.error?.message || `HTTP ${res.status}`;
-        if (isInvalidKeyError(res.status, msg)) {
-          throw Object.assign(new Error(`${modelLabel}: ${msg}`), { fatal: true });
-        }
-
-        const isTransient = res.status === 429 || res.status >= 500 ||
-          /high demand|overloaded|unavailable|try again|temporarily|quota|rate limit|resource_exhausted|busy|capacity/i.test(msg);
-        const retryAfter = res.headers?.get?.('retry-after');
-        const dailyQuotaHit = (res.status === 429 || /quota|resource_exhausted/i.test(msg)) && isDailyQuotaErrorMessage(msg);
-
-        if (dailyQuotaHit) {
-          recordModelApiEvent({
-            model,
-            status: 'rate_limited',
-            errorMessage: msg,
-            retryAfterSec: Number(retryAfter || 0),
-            isDailyQuota: true,
-            reportedRpdLimit: extractReportedRpdLimit(data, msg)
-          });
-          throw Object.assign(
-            new Error(`${modelLabel}: Limite diário da API atingido (${msg}). Abra "Configurar IA → 📊 Limites & Uso" para acompanhar e trocar de motor.`),
-            { fatal: true }
-          );
-        }
-
-        if (res.status === 429) {
-          recordModelApiEvent({
-            model,
-            status: 'rate_limited',
-            errorMessage: msg,
-            retryAfterSec: Number(retryAfter || 0),
-            isDailyQuota: false
-          });
-        } else if (isTransient) {
-          recordModelApiEvent({ model, status: 'high_demand', errorMessage: msg });
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      if (typeof onStatus === 'function') {
+        if (qIdx > 0 && attempt === 1) {
+          onStatus(`Alternando para ${modelLabel}...`);
         } else {
-          recordModelApiEvent({ model, status: 'error', errorMessage: msg });
+          onStatus(attempt === 1 ? modelLabel : `${modelLabel} · Alta demanda, tentando...`);
+        }
+      }
+
+      try {
+        const body = {
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0.78
+          }
+        };
+
+        if (systemInstruction) {
+          body.systemInstruction = { parts: [{ text: systemInstruction }] };
+        }
+        if (useSearch) {
+          body.tools = [{ googleSearch: {} }];
+        } else if (expectJson) {
+          body.generationConfig.responseMimeType = 'application/json';
         }
 
-        lastError = Object.assign(new Error(`${modelLabel}: ${msg}`), { transient: isTransient });
+        const res = await fetchWithTimeout(`${BASE_URL}/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        }, REQUEST_TIMEOUT_MS);
+
+        const data = await res.json();
+        if (!res.ok) {
+          const msg = data?.error?.message || `HTTP ${res.status}`;
+          if (isInvalidKeyError(res.status, msg)) {
+            throw Object.assign(new Error(`${modelLabel}: ${msg}`), { fatal: true });
+          }
+
+          const isTransient = res.status === 429 || res.status >= 500 ||
+            /high demand|overloaded|unavailable|try again|temporarily|quota|rate limit|resource_exhausted|busy|capacity/i.test(msg);
+          const retryAfter = res.headers?.get?.('retry-after');
+          const dailyQuotaHit = (res.status === 429 || /quota|resource_exhausted/i.test(msg)) && isDailyQuotaErrorMessage(msg);
+
+          if (dailyQuotaHit) {
+            recordModelApiEvent({
+              model,
+              status: 'rate_limited',
+              errorMessage: msg,
+              retryAfterSec: Number(retryAfter || 0),
+              isDailyQuota: true,
+              reportedRpdLimit: extractReportedRpdLimit(data, msg)
+            });
+            lastError = Object.assign(
+              new Error(`${modelLabel}: Limite diário da API atingido (${msg}).`),
+              { fatal: !autoRoute || !hasNextModel }
+            );
+            if (autoRoute && hasNextModel) {
+              break; // pula para o próximo motor da fila
+            }
+            throw lastError;
+          }
+
+          if (res.status === 429) {
+            recordModelApiEvent({
+              model,
+              status: 'rate_limited',
+              errorMessage: msg,
+              retryAfterSec: Number(retryAfter || 0),
+              isDailyQuota: false
+            });
+          } else if (isTransient) {
+            recordModelApiEvent({ model, status: 'high_demand', errorMessage: msg });
+          } else {
+            recordModelApiEvent({ model, status: 'error', errorMessage: msg });
+          }
+
+          lastError = Object.assign(new Error(`${modelLabel}: ${msg}`), { transient: isTransient });
+
+          if (isTransient && attempt < maxAttempts) {
+            await sleep(computeRetryDelayMs(attempt, retryAfter));
+            continue;
+          }
+          if (isTransient && autoRoute && hasNextModel) {
+            break; // pula para o próximo motor
+          }
+          throw lastError;
+        }
+
+        const candidate = data?.candidates?.[0];
+        const text = (candidate?.content?.parts || []).map((p) => p.text || '').join('\n').trim();
+        if (!text) {
+          lastError = Object.assign(new Error(`${modelLabel}: Resposta vazia do modelo.`), { transient: true });
+          if (attempt < maxAttempts) {
+            await sleep(computeRetryDelayMs(attempt));
+            continue;
+          }
+          if (autoRoute && hasNextModel) break;
+          throw lastError;
+        }
+
+        const usageMeta = data?.usageMetadata || {};
+        recordModelApiEvent({
+          model,
+          status: 'ok',
+          inputTokens: usageMeta.promptTokenCount || 0,
+          outputTokens: usageMeta.candidatesTokenCount || 0,
+          totalTokens: usageMeta.totalTokenCount || 0
+        });
+
+        const groundingChunks = candidate?.groundingMetadata?.groundingChunks || [];
+        const sources = groundingChunks
+          .map((c) => c?.web ? { title: c.web.title, uri: c.web.uri } : null)
+          .filter(Boolean);
+
+        return {
+          text,
+          modelUsed: model,
+          fellBackFrom: qIdx > 0 ? initialModel : null,
+          sources
+        };
+      } catch (err) {
+        if (err?.fatal) throw err;
+        const baseMsg = String(err?.message || 'Erro ao conectar com a API do Google Gemini.');
+        const formattedMsg = baseMsg.startsWith(modelLabel) ? baseMsg : `${modelLabel}: ${baseMsg}`;
+        const isTransient = Boolean(err?.transient) || isTransientServiceError(err);
+        lastError = Object.assign(new Error(formattedMsg), { transient: isTransient });
 
         if (isTransient && attempt < maxAttempts) {
-          await sleep(computeRetryDelayMs(attempt, retryAfter));
-          continue;
-        }
-        throw lastError;
-      }
-
-      const candidate = data?.candidates?.[0];
-      const text = (candidate?.content?.parts || []).map((p) => p.text || '').join('\n').trim();
-      if (!text) {
-        lastError = Object.assign(new Error(`${modelLabel}: Resposta vazia do modelo.`), { transient: true });
-        if (attempt < maxAttempts) {
           await sleep(computeRetryDelayMs(attempt));
           continue;
         }
+        if (isTransient && autoRoute && hasNextModel) {
+          break;
+        }
         throw lastError;
       }
-
-      const usageMeta = data?.usageMetadata || {};
-      recordModelApiEvent({
-        model,
-        status: 'ok',
-        inputTokens: usageMeta.promptTokenCount || 0,
-        outputTokens: usageMeta.candidatesTokenCount || 0,
-        totalTokens: usageMeta.totalTokenCount || 0
-      });
-
-      const groundingChunks = candidate?.groundingMetadata?.groundingChunks || [];
-      const sources = groundingChunks
-        .map((c) => c?.web ? { title: c.web.title, uri: c.web.uri } : null)
-        .filter(Boolean);
-
-      return { text, modelUsed: model, sources };
-    } catch (err) {
-      if (err?.fatal) throw err;
-      const baseMsg = String(err?.message || 'Erro ao conectar com a API do Google Gemini.');
-      const formattedMsg = baseMsg.startsWith(modelLabel) ? baseMsg : `${modelLabel}: ${baseMsg}`;
-      const isTransient = Boolean(err?.transient) || isTransientServiceError(err);
-      lastError = Object.assign(new Error(formattedMsg), { transient: isTransient });
-
-      if (isTransient && attempt < maxAttempts) {
-        await sleep(computeRetryDelayMs(attempt));
-        continue;
-      }
-      throw lastError;
     }
   }
 
-  throw lastError || new Error(`${modelLabel}: Erro ao conectar com a API do Google Gemini.`);
+  throw lastError || new Error('Erro ao conectar com a API do Google Gemini.');
 }
 
 // ============================================================================
@@ -945,6 +1002,7 @@ export async function generateCompleteEpisode(params) {
     driveWebhookUrl = '',
     apiKey,
     modelName,
+    autoRoute = true,
     onStatus = null
   } = params;
 
@@ -979,35 +1037,44 @@ REGRA FACTUAL: Use as informações reais, fatos, contexto e números dessa not�
 
   const seriesRule = hasSeries
     ? `- Este vídeo pertence à SÉRIE "${cleanSeries}"${validPart ? ` (Parte ${validPart})` : ''}.`
-    : `- Este vídeo ainda está SEM PASTA/SÉRIE definida (roteiro avulso para ser encaixado depois) — portanto NÃO invente "Parte 1" nem texto artificial de numeração.`;
+    : `- Este vídeo ainda está SEM PASTA/SÉRIE definida (roteiro avulso para ser encaixado depois), portanto NÃO invente "Parte 1" nem texto artificial de numeração.`;
 
-  const systemInstruction = `Você é o Diretor Criativo do "Reels Lab", especialista supremo nos dois métodos:
+  const systemInstruction = `Você é o Diretor Criativo e Auditor do Clube de Análise do "Reels Lab" (Padrão Versão B em Português do Brasil).
+Combine rigorosamente:
 1. "O Meu Modelo de Reels" (Leislin Eduarda):
 ${seriesRule}
 - REGRA DE OURO DO COMEÇO: A primeira frase falada É LITERALMENTE o gancho/título forte do vídeo. PROIBIDO cumprimentar ("oi gente", "tudo bem", "olá pessoal"), PROIBIDO se apresentar, PROIBIDO dizer "hoje eu vim falar de".
-- TESTE DA CONVERSA: Escreva como quem conversa com uma amiga no WhatsApp/café. Zero linguagem acadêmica ou de seminário. Respeite o pronome (${creator?.pronoun || 'você'}) e nunca use as palavras proibidas.
+- FALA CORRIDA NATURAL EM PT-BR (TESTE DA CONVERSA): Escreva em fluxo de fala corrida, calma, segura e conversacional (como quem explica algo inteligente para um amigo no café). NÃO picote o texto em frases telegráficas robóticas.
+- RESTRIÇÕES INEGOCIÁVEIS DE ESCRITA:
+  * NUNCA use travessão (— / U+2014) nem meia-risca (– / U+2013) em lugar nenhum da resposta (use vírgula, ponto final, dois-pontos ou parênteses).
+  * NUNCA use "pulo do gato", "cara,", "fórmula mágica", "alavancar", "mindset", "destravar", "disruptivo", "sinergia", jargões genéricos de marketing digital nem as palavras proibidas do criador (${creator?.forbiddenWords || 'oi gente tudo bem'}).
 - DURAÇÃO: Máximo 1 minuto (~110 a 145 palavras no total; se Topo/Descoberta <30s, ~65 a 85 palavras).
 - 1 ÚNICA ORIENTAÇÃO por vídeo: resolva um único problema concreto.
 
-2. "Código Viral":
-- GANCHO (0-3s) + BENEFÍCIO imediato.
-- O DIRETO: Sem enrolação entre gancho e entrega.
-- MOSTRE, NÃO SÓ EXPLIQUE: Dê exemplos visuais ou situações cotidianas concretas.
-- TÍTULO / HEADLINE DA CAPA: Deve ter 3 ingredientes (Específico + Curioso + Urgente) usando palavras que despertam curiosidade (Segredo, Truque, Isso, Entenda, Veja, Razão, Como, Pare).
-- CTA ESTRATÉGICA + PORTA NA CARA: Terminar com chamada alinhada ao objetivo viral (${hierarchyObj.label}) e corte seco imediato sem despedida.`;
+2. "Código Viral" + Boas Práticas PT-BR:
+- GANCHO (0-3s) + BENEFÍCIO imediato, sem enrolação.
+- MOSTRE, NÃO SÓ EXPLIQUE: exemplos visuais concretos.
+- HEADLINE DA CAPA: máx. 7 palavras (Específica + Curiosa + Urgente).
+- ZONA SEGURA DE TELA (1080x1920): texto fixo acima da cabeça entre y=230 e y=1440, mantendo os 230px da direita livres dos botões.
+- LEGENDA ESTRATÉGICA PT-BR:
+  * Primeira linha com NO MÁXIMO 125 caracteres (aterra inteira antes do "... mais", sem saudação, sem link e sem hashtag no início).
+  * Inclua 2 a 3 termos de busca orgânica (SEO do Instagram) encaixados naturalmente nas frases.
+  * Máximo 1 único CTA claro (ex: comentar palavra-chave ${creator?.manychatKeyword || 'EUQUERO'}, salvar ou enviar no Direct).
+  * 3 a 5 hashtags específicas do nicho no rodapé (PROIBIDO usar #viral, #fyp, #reelsviral, #explorepage, #foryou).
+- AUTO-AUDITORIA INTEGRADA (CLUBE IA): Antes de devolver o JSON final, avalie internamente o rascunho nos 5 critérios (Gancho 2s, Teste da Conversa + zero travessões/palavras proibidas, Ritmo até 60s, 1 Única Orientação, CTA + Corte Porta na Cara). Se a nota ficar abaixo de 85% ou houver qualquer trava, reescreva e lapide o roteiro antes de preencher o JSON final.`;
 
   const customInstructionsBlock = cleanCustomInstructions ? `
 
-INSTRUÇÕES PERSONALIZADAS DO CRIADOR PARA ESTA GERAÇÃO (PRIORIDADE ALTA — APLIQUE FIELMENTE SEM ALTERAR O DNA PRINCIPAL):
+INSTRUÇÕES PERSONALIZADAS DO CRIADOR PARA ESTA GERAÇÃO (PRIORIDADE ALTA, APLIQUE FIELMENTE SEM ALTERAR O DNA PRINCIPAL):
 ${cleanCustomInstructions}` : '';
 
-  const prompt = `Crie um pacote COMPLETO de Reels para o criador abaixo:
+  const prompt = `Crie um pacote COMPLETO e já AUDITADO/LAPIDADO de Reels para o criador abaixo:
 
 ${buildCreatorContext(creator)}
 
 PARÂMETROS DO EPISÓDIO:
 - Série / Pasta: ${hasSeries ? `"${cleanSeries}"${validPart ? ` (Parte ${validPart})` : ''}` : 'Sem pasta definida ainda (Roteiro avulso)'}
-- Modelo Escolhido: ${modelObj.code} — "${modelObj.name}"
+- Modelo Escolhido: ${modelObj.code}: "${modelObj.name}"
   Regra de título deste modelo: ${modelObj.nameRule}
   Fluxo obrigatório do roteiro: ${modelObj.structureFlow}
   Esqueleto base: ${JSON.stringify(modelObj.template)}
@@ -1016,10 +1083,10 @@ PARÂMETROS DO EPISÓDIO:
 - Objetivo Viral Principal: ${hierarchyObj.label} (${hierarchyObj.hint})
 - Pré-respostas do criador (se houver): Problema="${validation.problem || ''}", Aprendizado="${validation.learn || ''}", Mudança="${validation.lifeChange || ''}"${newsBlock}${customInstructionsBlock}
 
-Retorne EXATAMENTE um JSON com esta estrutura:
+Retorne EXATAMENTE um JSON com esta estrutura (ZERO travessões — ou –):
 {
   "title": "Título curto e memorável do episódio",
-  "onScreenText": "${validPart ? `Texto exato para colocar escrito acima da cabeça no início do vídeo (com Parte ${validPart})` : 'Texto curto e direto para colocar escrito acima da cabeça no início do vídeo'}",
+  "onScreenText": "${validPart ? `Texto curto (máx. 6 palavras) para colocar acima da cabeça na zona segura (com Parte ${validPart})` : 'Texto curto (máx. 6 palavras) para colocar acima da cabeça na zona segura'}",
   "headlines": [
     "Headline Viral 1 para capa (curta, max 7 palavras, específica + curiosa + urgente)",
     "Headline Viral 2 (alternativa com palavra de curiosidade)",
@@ -1030,19 +1097,43 @@ Retorne EXATAMENTE um JSON com esta estrutura:
     "learn": "2. Qual é a ÚNICA orientação prática que a pessoa aprende?",
     "lifeChange": "3. O que isso muda concretamente na vida dela?"
   },
-  "script": "Roteiro completo pronto para ler no Teleprompter, separado em blocos com marcações de tempo [00-03s | GANCHO + BENEFÍCIO], [03-18s | DESENVOLVIMENTO], [18-35s | SOLUÇÃO / MOSTRE!], [35-45s | QUEBRA DE OBJEÇÃO / FINALIZAÇÃO + CTA + CORTE PORTA NA CARA]. Escreva exatamente as palavras faladas na voz natural do criador.",
-  "caption": "Legenda estratégica completa pronta para Instagram (se o objetivo for Gancho + Leia a Legenda, entregue 3 parágrafos ricos; inclua CTA para comentários/Direct com palavra-chave ${creator?.manychatKeyword || 'EUQUERO'} se fizer sentido + 4 hashtags do nicho).",
-  "editingPrompt": "Prompt detalhado e técnico para colar em editores de vídeo com IA (CapCut AI / Opus / editor humano), com marcações segundo a segundo de: texto na tela, cortes secos (jump cuts), sugestões de B-Roll visual, zoom-in nas palavras-chave, estilo de legenda dinâmica, efeitos sonoros e corte seco final Porta na Cara.",
-  "coverImagePrompt": "Prompt em português (rico em detalhes visuais, iluminação, enquadramento vertical 9:16 com espaço limpo no topo/centro para texto) para gerar a imagem de fundo da capa por IA."
+  "script": "Roteiro completo já lapidado pelo Clube IA, em fala corrida natural PT-BR, separado em blocos com marcações de tempo [00-03s | GANCHO + BENEFÍCIO], [03-18s | DESENVOLVIMENTO], [18-35s | SOLUÇÃO / MOSTRE!], [35-45s | QUEBRA DE OBJEÇÃO + CTA + CORTE PORTA NA CARA].",
+  "teleprompterScript": "Mesmo roteiro acima em texto corrido LIMPO (sem colchetes de tempo nem marcações de corte), pronto para leitura direta no Teleprompter.",
+  "caption": "Legenda PT-BR com 1ª linha até 125 chars, corpo curto com 2-3 termos de busca orgânica naturais, apenas 1 CTA claro e 3 a 5 hashtags específicas no rodapé (nunca #viral/#fyp/#reelsviral).",
+  "editingPrompt": "Prompt detalhado e técnico para edição (CapCut AI / editor), especificando texto fixo na zona segura 1080x1920 (y=230 a y=1440, mantendo os 230px da direita livres), cortes secos nas pausas, B-Roll, zoom-in nas palavras-chave, legenda dinâmica e corte seco final Porta na Cara.",
+  "coverImagePrompt": "Prompt em português (rico em detalhes visuais, iluminação, enquadramento vertical 9:16 com espaço limpo no topo/centro para texto) para gerar a imagem de fundo da capa por IA.",
+  "clubAudit": {
+    "score": 90,
+    "verdict": "Resumo curto da auditoria após lapidação (nota >= 85% e zero travas)",
+    "keep": ["Ponto forte 1", "Ponto forte 2"],
+    "adjust": ["O que foi lapidado automaticamente durante a geração"],
+    "blockers": ["Nenhuma trava encontrada"]
+  }
 }`;
 
   try {
-    const { text, modelUsed } = await callGemini({ apiKey, modelName, taskType: 'creative', prompt, systemInstruction, expectJson: true, onStatus });
+    const { text, modelUsed, fellBackFrom } = await callGemini({ apiKey, modelName, taskType: 'creative', autoRoute, prompt, systemInstruction, expectJson: true, onStatus });
     const parsed = cleanJsonResponse(text);
+    const forbidden = creator?.forbiddenWords || '';
+    const cleanScript = humanizeTextPtBr(parsed.script || '', forbidden).text;
+    const cleanTele = parsed.teleprompterScript
+      ? humanizeTextPtBr(stripScriptForTeleprompter(parsed.teleprompterScript), forbidden).text
+      : stripScriptForTeleprompter(cleanScript);
+    const cleanCaption = humanizeTextPtBr(parsed.caption || '', forbidden).text;
+    const cleanEditing = humanizeTextPtBr(parsed.editingPrompt || '', forbidden).text;
+
     return {
       ...parsed,
+      script: cleanScript,
+      teleprompterScript: cleanTele,
+      caption: cleanCaption,
+      editingPrompt: cleanEditing,
       articleUsed: Boolean(articleContext?.excerpt),
-      generatedBy: `IA (${modelUsed})`
+      modelUsed,
+      fellBackFrom,
+      generatedBy: fellBackFrom
+        ? `IA (${modelUsed} · fallback de ${fellBackFrom})`
+        : `IA (${modelUsed})`
     };
   } catch (err) {
     if (!err?.fatal && isTransientServiceError(err)) {
@@ -1062,6 +1153,11 @@ function buildOfflineEpisode({ creator, modelObj, seriesName = '', partNumber = 
   const prefix = creator?.targetGroupPrefix || 'A pessoa que';
   const keyword = creator?.manychatKeyword || 'EUQUERO';
   const niche = creator?.niche || 'seu dia a dia';
+  const nicheTag = (niche.split(' ')[0] || 'conteudo')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '') || 'conteudo';
   const cleanTopic = (topic || '').trim() || `quer melhorar em ${niche} sem complicação`;
   const cleanSeries = String(seriesName || '').trim();
   const partSuffix = partNumber ? ` (Parte ${partNumber})` : '';
@@ -1081,38 +1177,50 @@ function buildOfflineEpisode({ creator, modelObj, seriesName = '', partNumber = 
   } else if (modelObj.id === 'serie_05') {
     hookLine = cleanTopic.toLowerCase().startsWith('quem') ? cleanTopic : `Quem quer ${cleanTopic} deveria fazer isso aqui.`;
   } else {
-    hookLine = `Poucas pessoas sabem, mas ${cleanTopic} é o motivo de você estar travando.`;
+    hookLine = `Poucas pessoas percebem, mas ${cleanTopic} é exatamente o que está travando o seu resultado.`;
   }
 
   const ctaLine = hierarchyObj.id === 'comment'
     ? `Comenta "${keyword}" aqui embaixo que eu te mando no Direct o passo a passo completo.`
     : hierarchyObj.id === 'share'
-    ? `Manda esse vídeo no Direct de quem precisa destravar isso hoje.`
+    ? `Manda esse vídeo no Direct de quem precisa resolver isso hoje.`
     : hierarchyObj.id === 'read_caption'
-    ? `Eu deixei os 3 passos exatos escritos aqui na legenda — salva e lê agora.`
+    ? `Eu deixei os 3 passos exatos escritos aqui na legenda, salva e lê agora.`
     : partNumber
     ? `Salva esse vídeo para aplicar ainda hoje e segue para a parte ${Number(partNumber) + 1}.`
     : `Salva esse vídeo para aplicar ainda hoje e me segue para os próximos conteúdos.`;
 
   const newsRefLine = sourceNews?.title ? ` (Baseado na notícia: ${sourceNews.title})` : '';
   const customNote = customInstructions ? `\n\n[DIREÇÃO PERSONALIZADA APLICADA]: ${customInstructions}` : '';
-  const script = `[00-03s | GANCHO + BENEFÍCIO]
-${hookLine} E nos próximos segundos eu vou te mostrar exatamente o que ${pronoun} pode ajustar hoje para destravar isso.
+  const rawScript = `[00-03s | GANCHO + BENEFÍCIO]
+${hookLine} E nos próximos segundos eu vou te mostrar exatamente o que ${pronoun} pode ajustar hoje para resolver isso na prática.
 
 [03-18s | DESENVOLVIMENTO / IDENTIFICAÇÃO]
-Eu sei que na correria ${pronoun} tenta resolver tudo do jeito mais difícil${newsRefLine}, olha o que os outros fazem e acaba se frustrando porque parece que nada funciona na sua rotina real. Só que quando ${pronoun} continua repetindo esse mesmo hábito sem perceber, o resultado só atrasa.
+Eu sei que na correria ${pronoun} tenta resolver tudo do jeito mais difícil${newsRefLine}, olha o que os outros fazem e acaba se frustrando porque parece que nada encaixa na rotina real. Só que quando ${pronoun} continua repetindo esse mesmo hábito sem perceber, o resultado só atrasa.
 
-[18-35s | SOLUÇÃO PRÁTICA — MOSTRE!]
-Eu, no seu lugar, faria assim — olha na prática: escolha um único ajuste simples ligado a ${cleanTopic} e aplique por 7 dias antes de querer mudar tudo de uma vez. Mostre na câmera ou no exemplo real como fica fácil quando tira a complicação.
+[18-35s | SOLUÇÃO PRÁTICA: MOSTRE!]
+Eu, no seu lugar, faria assim, olha na prática: escolha um único ajuste simples ligado a ${cleanTopic} e aplique por 7 dias antes de querer mudar tudo de uma vez. Mostre na câmera ou no exemplo real como fica simples quando tira o excesso.
 
 [35-45s | QUEBRA DE OBJEÇÃO + CTA + PORTA NA CARA]
-Porque ${pronoun} pode ter certeza: não é falta de tempo nem de capacidade, é só falta do método certo. ${ctaLine} [CORTE SECO IMEDIATO]${customNote}`;
+Porque ${pronoun} pode ter certeza: não é falta de tempo nem de capacidade, é só falta de critério prático. ${ctaLine} [CORTE SECO IMEDIATO]${customNote}`;
+
+  const script = humanizeTextPtBr(rawScript, creator?.forbiddenWords || '').text;
+  const teleprompterScript = stripScriptForTeleprompter(script);
+
+  const firstCaptionLine = hookLine.length <= 120
+    ? hookLine
+    : `${hookLine.slice(0, 118).trim()}...`;
+
+  const caption = humanizeTextPtBr(
+    `${firstCaptionLine}\n\nA maioria das pessoas tenta resolver ${cleanTopic} no improviso, quando o resultado real vem de aplicar um critério simples em ${niche} com consistência.\n\nResumo prático para salvar: identifique o erro invisível da rotina e aplique uma única mudança ainda hoje.\n\n${ctaLine}\n\n#${nicheTag} #estrategiapratica #conteudoaplicado`,
+    creator?.forbiddenWords || ''
+  ).text;
 
   return {
     title: cleanTopic.slice(0, 70),
-    onScreenText: cleanSeries ? `${cleanSeries}${partNumber ? ` • Parte ${partNumber}` : ''}` : cleanTopic.slice(0, 48),
+    onScreenText: cleanSeries ? `${cleanSeries}${partNumber ? ` • Parte ${partNumber}` : ''}` : cleanTopic.slice(0, 42),
     headlines: [
-      `O SEGREDO: ${cleanTopic.slice(0, 34)} 🤯`,
+      `O SEGREDO: ${cleanTopic.slice(0, 34)}`,
       `ENTENDA por que isso trava você`,
       seriesLabel.slice(0, 38)
     ],
@@ -1122,9 +1230,17 @@ Porque ${pronoun} pode ter certeza: não é falta de tempo nem de capacidade, é
       lifeChange: validation.lifeChange || `Mais clareza, consistência e resultado real sem complicar a rotina.`
     },
     script,
-    caption: `${hookLine}\n\nA maioria das pessoas acha que precisa de uma fórmula mirabolante para resolver isso, quando na verdade o segredo está no ajuste básico feito com consistência.\n\n📌 Resumo para salvar:\n1. Identifique o erro invisível da sua rotina.\n2. Aplique uma única ação prática ainda hoje.\n3. Acompanhe os próximos conteúdos aqui no perfil.\n\n${ctaLine}\n\n#${(creator?.niche || 'conteudo').split(' ')[0].toLowerCase().replace(/[^a-z0-9]/g, '')} #dicaspraticas #reelsviral`,
-    editingPrompt: `PROMPT DE EDIÇÃO (CAPCUT / EDITOR IA) — ${funnelObj.label}:\n1. [00-03s]: Sem cumprimento. Coloque título fixo no topo acima da cabeça: "${seriesLabel}". Zoom-in leve (100% -> 112%) + som sutil de "pop".\n2. [03-35s]: Cortes secos removendo todas as pausas de respiração. Legenda dinâmica centralizada em fonte Bold branca com palavras-chave em amarelo (#FDE047).\n3. [18-35s]: Insira B-Roll / gravação mostrando a ação prática na tela enquanto narra.\n4. [Final]: Corte abrupto imediatamente após a última palavra da CTA (efeito "Porta na Cara" para aumentar loop e retenção).\n5. Música de fundo instrumental sutil em -24dB.`,
-    coverImagePrompt: `Foto vertical 9:16 estilo editorial de estúdio em ${creator?.niche || 'lifestyle'}, pessoa expressiva em ambiente natural bem iluminado, espaço limpo no terço superior/central para headline grande, cores vibrantes combinando com ${creator?.brandColor || '#EC4899'}.`,
+    teleprompterScript,
+    caption,
+    editingPrompt: `PROMPT DE EDIÇÃO (CAPCUT / EDITOR IA) (${funnelObj.label}):\n1. [00-03s]: Sem cumprimento. Coloque texto fixo na zona segura 1080x1920 (entre y=230 e y=1440, mantendo os 230px da direita livres): "${seriesLabel}". Zoom-in leve (100% para 112%) + som sutil de pop.\n2. [03-35s]: Cortes secos removendo todas as pausas de respiração. Legenda dinâmica centralizada na zona segura com palavras-chave destacadas.\n3. [18-35s]: Insira B-Roll ou gravação mostrando a ação prática na tela enquanto narra.\n4. [Final]: Corte abrupto imediatamente após a última palavra da CTA (efeito Porta na Cara para aumentar loop e retenção).\n5. Música de fundo instrumental sutil em -24dB.`,
+    coverImagePrompt: `Foto vertical 9:16 estilo editorial de estúdio em ${creator?.niche || 'lifestyle'}, pessoa expressiva em ambiente natural bem iluminado, espaço limpo no terço superior/central para headline grande, cores combinando com ${creator?.brandColor || '#EC4899'}.`,
+    clubAudit: {
+      score: 88,
+      verdict: 'Aprovado no padrão Versão B PT-BR (zero travessões, sem cumprimentos e pronto para gravar).',
+      keep: ['Abertura direta nos primeiros 2 segundos sem saudação', 'Fala corrida natural e conversacional'],
+      adjust: ['Revise em voz alta no Teleprompter para ajustar ao seu ritmo natural'],
+      blockers: ['Nenhuma trava grave encontrada']
+    },
     generatedBy: 'Motor Local (Adicione sua chave Gemini para IA generativa avançada)'
   };
 }
@@ -1146,7 +1262,7 @@ function buildOfflineSeriesIdeas(creator, generatedBy = 'Sugestões Locais') {
   };
 }
 
-export async function generateSeriesIdeas({ creator, modelId, seriesName, existingTitles = [], apiKey, modelName, onStatus = null }) {
+export async function generateSeriesIdeas({ creator, modelId, seriesName, existingTitles = [], apiKey, modelName, autoRoute = true, onStatus = null }) {
   const modelObj = SERIES_MODELS.find((m) => m.id === modelId) || SERIES_MODELS[0];
 
   if (!apiKey) {
@@ -1171,9 +1287,9 @@ Retorne EXATAMENTE um JSON:
 }`;
 
   try {
-    const { text, modelUsed } = await callGemini({ apiKey, modelName, taskType: 'dna', prompt, expectJson: true, onStatus });
+    const { text, modelUsed, fellBackFrom } = await callGemini({ apiKey, modelName, taskType: 'ideas', autoRoute, prompt, expectJson: true, onStatus });
     const parsed = cleanJsonResponse(text);
-    return { ...parsed, generatedBy: `IA (${modelUsed})` };
+    return { ...parsed, modelUsed, fellBackFrom, generatedBy: `IA (${modelUsed})` };
   } catch (err) {
     if (!err?.fatal && isTransientServiceError(err)) {
       return {
@@ -1778,7 +1894,7 @@ export function detectBestSeriesModelId({ title = '', funnel = '', suggestedMode
   return 'codigo_viral';
 }
 
-export async function generateAnglesFromSelectedNews({ creator, articles = [], focusQuery = '', count = 5, apiKey, modelName = 'gemini-4-hydrogen', onStatus = null }) {
+export async function generateAnglesFromSelectedNews({ creator, articles = [], focusQuery = '', count = 5, apiKey, modelName = 'gemini-4-hydrogen', autoRoute = true, onStatus = null }) {
   if (!apiKey) {
     throw new Error('Configure sua Gemini API Key antes de gerar roteiros.');
   }
@@ -1840,6 +1956,7 @@ Responda APENAS com JSON válido no formato:
     apiKey,
     modelName,
     taskType: 'radar',
+    autoRoute,
     prompt,
     useSearch: false,
     expectJson: true,
@@ -2128,7 +2245,7 @@ export async function fetchBrazilXTrends({ driveWebhookUrl = '', onStatus = null
   };
 }
 
-export async function generateAnglesFromXTrends({ creator, trends = [], apiKey, modelName = 'gemini-4-hydrogen', onStatus = null }) {
+export async function generateAnglesFromXTrends({ creator, trends = [], apiKey, modelName = 'gemini-4-hydrogen', autoRoute = true, onStatus = null }) {
   if (!apiKey) {
     throw new Error('Configure sua Gemini API Key antes de gerar roteiros a partir do X.');
   }
@@ -2183,6 +2300,7 @@ Responda APENAS com JSON válido no formato:
     apiKey,
     modelName,
     taskType: 'radar',
+    autoRoute,
     prompt,
     useSearch: false,
     expectJson: true,
@@ -2236,6 +2354,7 @@ export async function searchHotTopics({
   dateFilter = 'any',
   apiKey,
   modelName = 'gemini-4-hydrogen',
+  autoRoute = true,
   driveWebhookUrl = '',
   onStatus = null
 }) {
@@ -2267,6 +2386,7 @@ export async function searchHotTopics({
       count: 5,
       apiKey,
       modelName,
+      autoRoute,
       onStatus
     });
 
@@ -2332,6 +2452,7 @@ export async function searchHotTopics({
     count: 5,
     apiKey,
     modelName,
+    autoRoute,
     onStatus
   });
 
@@ -2380,19 +2501,19 @@ export async function searchHotTopics({
 // 4. CLUBE DE ANÁLISE IA (EXTRA 3 + RETENÇÃO DO CÓDIGO VIRAL)
 // ============================================================================
 
-export async function analyzeScript({ script, creator, modelId = 'serie_03', apiKey, modelName, onStatus = null }) {
+export async function analyzeScript({ script, creator, modelId = 'serie_03', apiKey, modelName, autoRoute = true, onStatus = null }) {
   if (!apiKey) {
     return analyzeScriptOffline(script, creator);
   }
 
   const modelObj = SERIES_MODELS.find((m) => m.id === modelId) || SERIES_MODELS[0];
 
-  const prompt = `Você é a mentora do "Clube de Análise de Reels da Leislin" somada ao olhar implacável do "Código Viral".
+  const prompt = `Você é a mentora do "Clube de Análise de Reels da Leislin" somada ao olhar implacável do "Código Viral" (Padrão Versão B PT-BR).
 Analise o roteiro abaixo considerando o DNA do Criador e o modelo "${modelObj.code}: ${modelObj.name}".
 
-CRITÉRIOS DE AVALIAÇÃO:
+CRITÉRIOS DE AVALIAÇÃO (meta mínima 85%, zero travas):
 1. Gancho nos primeiros 2 segundos? (Penalize severamente se começar com "oi gente", "tudo bem", "olá", "hoje eu vim falar").
-2. Passa no Teste da Conversa? (Tem palavras formais/de seminário que ninguém fala para uma amiga?).
+2. Passa no Teste da Conversa em fala corrida natural PT-BR? (Sem frases picotadas artificiais, sem palavras proibidas e ZERO travessões U+2014 ou meia-risca U+2013).
 3. Vai direto ao ponto sem enrolação? (Tempo ideal até 60s / ~145 palavras).
 4. Entrega uma única orientação clara e prática ("Mostre, não só explique")?
 5. Tem CTA estratégica e corte rápido "Porta na Cara"?
@@ -2405,20 +2526,27 @@ ROTEIRO PARA ANALISAR:
 ${script}
 """
 
-Retorne EXATAMENTE este JSON:
+Retorne EXATAMENTE este JSON (NUNCA use travessões — ou –):
 {
-  "score": 82,
+  "score": 88,
   "verdict": "Resumo sincero em 1 frase",
   "keep": ["Ponto forte 1", "Ponto forte 2"],
   "adjust": ["Ajuste prático 1 (ex: trocar palavra X por Y)", "Ajuste prático 2"],
   "blockers": ["O que está impedindo de crescer / quebrando retenção (ou 'Nenhuma trava grave encontrada!')"],
-  "improvedScript": "Versão reescrita e otimizada do roteiro aplicando todos os ajustes acima, mantendo o formato com marcações de tempo [00-03s], pronto para gravar."
+  "improvedScript": "Versão reescrita e otimizada do roteiro em fala corrida natural PT-BR aplicando todos os ajustes acima, mantendo o formato com marcações de tempo [00-03s], zero travessões e pronto para gravar."
 }`;
 
   try {
-    const { text, modelUsed } = await callGemini({ apiKey, modelName, taskType: 'analysis', prompt, expectJson: true, onStatus });
+    const { text, modelUsed, fellBackFrom } = await callGemini({ apiKey, modelName, taskType: 'analysis', autoRoute, prompt, expectJson: true, onStatus });
     const parsed = cleanJsonResponse(text);
-    return { ...parsed, generatedBy: `Clube IA (${modelUsed})` };
+    const cleanedImproved = humanizeTextPtBr(parsed.improvedScript || '', creator?.forbiddenWords || '').text;
+    return {
+      ...parsed,
+      improvedScript: cleanedImproved,
+      modelUsed,
+      fellBackFrom,
+      generatedBy: `Clube IA (${modelUsed})`
+    };
   } catch (err) {
     if (!err?.fatal && isTransientServiceError(err)) {
       const offline = analyzeScriptOffline(script, creator);
@@ -2443,7 +2571,6 @@ function analyzeScriptOffline(script, creator) {
   const adjust = [];
   const blockers = [];
 
-  // Check greeting trap
   if (/^(?:\[.*?\]\s*)?(oi|olá|ola|bom dia|boa tarde|boa noite|tudo bem|fala galera)/i.test(raw.replace(/^\[.*?\]\s*/gm, ''))) {
     score -= 22;
     blockers.push('QUEBRA DE RETENÇÃO: O roteiro começa com cumprimento ("oi/olá/tudo bem"). Nos primeiros 2 segundos, comece direto no nome da série ou gancho!');
@@ -2451,7 +2578,6 @@ function analyzeScriptOffline(script, creator) {
     keep.push('Começo direto ao ponto sem cumprimentos que derrubam a retenção inicial.');
   }
 
-  // Check length
   if (words > 165) {
     score -= 14;
     adjust.push(`Roteiro com ${words} palavras (~${estSeconds}s). Tente enxugar para no máximo 140 palavras (até 60s) ou divida o restante na próxima Parte.`);
@@ -2462,18 +2588,21 @@ function analyzeScriptOffline(script, creator) {
     keep.push(`Duração estimada excelente (~${estSeconds}s / ${words} palavras) dentro do limite de 1 minuto.`);
   }
 
-  // Check forbidden or formal words
+  if (/[\u2014\u2013]/.test(raw)) {
+    score -= 8;
+    adjust.push('Encontrados travessões (— / –) no texto. Removidos automaticamente na versão otimizada.');
+  }
+
   const forbidden = (creator?.forbiddenWords || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
-  const formalList = ['outrossim', 'adesão', 'hodiernamente', 'portanto', 'ademais', 'salientar', 'preconizar', ...forbidden];
+  const formalList = ['outrossim', 'adesão', 'hodiernamente', 'portanto', 'ademais', 'salientar', 'preconizar', 'pulo do gato', 'fórmula mágica', 'alavancar', 'mindset', 'destravar', 'disruptivo', 'sinergia', ...forbidden];
   const foundFormal = formalList.filter((w) => w && lower.includes(w));
   if (foundFormal.length) {
     score -= 12;
-    adjust.push(`Teste da Conversa: detectadas expressões formais/proibidas (${foundFormal.join(', ')}). Troque pelo jeito que você falaria com uma amiga.`);
+    adjust.push(`Teste da Conversa: detectadas expressões formais/proibidas (${foundFormal.join(', ')}). Troque pelo jeito natural de conversar.`);
   } else {
-    keep.push('Linguagem natural e conversacional — passa no Teste da Conversa.');
+    keep.push('Linguagem natural e conversacional, passa no Teste da Conversa.');
   }
 
-  // Check CTA
   if (/comenta|salva|manda|direct|compartilh|segue/i.test(lower)) {
     keep.push('Possui CTA clara conectada a engajamento.');
   } else {
@@ -2482,22 +2611,21 @@ function analyzeScriptOffline(script, creator) {
   }
 
   if (!blockers.length) {
-    blockers.push('Nenhuma trava grave detectada — passou no Filtro 70%! Pronto para gravar.');
+    blockers.push('Nenhuma trava grave detectada, passou no Filtro 70%! Pronto para gravar.');
   }
 
   score = Math.max(15, Math.min(98, score));
-
-  const cleanedScript = raw
-    .replace(/^(oi[,!\s]*gente[,!\s]*tudo bem\??|olá pessoal[,!\s]*|bom dia[,!\s]*)/gim, '')
-    .trim();
+  const cleanedScript = humanizeTextPtBr(raw, creator?.forbiddenWords || '').text;
 
   return {
     score,
-    verdict: score >= 70
-      ? 'Aprovado no Filtro 70%! Pode gravar com confiança.'
+    verdict: score >= 85
+      ? 'Aprovado no padrão 85%+! Pode gravar com confiança.'
+      : score >= 70
+      ? 'Aprovado no Filtro 70%, revise os ajustes sugeridos.'
       : 'Atenção: existem quebras de retenção que precisam de ajuste antes de gravar.',
     keep,
-    adjust: adjust.length ? adjust : ['Revise apenas em voz alta para garantir ritmo fluido no Teleprompter.'],
+    adjust: adjust.length ? adjust : ['Revise em voz alta para garantir ritmo fluido no Teleprompter.'],
     blockers,
     improvedScript: cleanedScript + (lower.includes('corte') ? '' : '\n\n[CTA + CORTE SECO PORTA NA CARA]'),
     generatedBy: 'Análise Local (Configure a chave Gemini para análise profunda por IA)'
@@ -2695,7 +2823,7 @@ export async function generateCoverBackground({ imagePrompt, apiKey, onStatus = 
 // 6. PREENCHIMENTO RÁPIDO DO DNA DO CRIADOR ATIVO (IA + FALLBACK LOCAL)
 // ============================================================================
 
-export async function generateCreatorDnaQuickFill({ creator, apiKey, modelName, onStatus = null }) {
+export async function generateCreatorDnaQuickFill({ creator, apiKey, modelName, autoRoute = true, onStatus = null }) {
   const niche = (creator?.niche || '').trim() || 'Criação de Conteúdo e Posicionamento Digital';
   const name = (creator?.name || '').trim() || 'Criador(a)';
   const hintPositioning = (creator?.positioning || '').trim();
@@ -2741,9 +2869,9 @@ Retorne EXATAMENTE este JSON válido (em português natural do Brasil, sem jarg�
 }`;
 
   try {
-    const { text, modelUsed } = await callGemini({ apiKey, modelName, taskType: 'dna', prompt, expectJson: true, onStatus });
+    const { text, modelUsed, fellBackFrom } = await callGemini({ apiKey, modelName, taskType: 'dna', autoRoute, prompt, expectJson: true, onStatus });
     const parsed = cleanJsonResponse(text);
-    return { ...parsed, generatedBy: `IA (${modelUsed})` };
+    return { ...parsed, modelUsed, fellBackFrom, generatedBy: `IA (${modelUsed})` };
   } catch (err) {
     if (!err?.fatal && isTransientServiceError(err)) {
       const offline = buildOfflineCreatorDna({ name, niche, hintPositioning, hintAudience, hintProduct });
@@ -2836,5 +2964,292 @@ function buildOfflineCreatorDna({ name, niche, hintPositioning, hintAudience, hi
       }
     ],
     generatedBy: 'Preenchimento Inteligente Local (Conecte sua chave Gemini para personalização avançada por IA)'
+  };
+}
+
+// ============================================================================
+// 7. MÓDULOS INSTAGRAM AGENT EM PT-BR (CARROSSEL, STORIES, ENGAJAMENTO, REPURPOSE, PERFIL & AUDITORIA)
+// ============================================================================
+
+export async function generateCarouselSlides({ creator, topic, sourceScript = '', slideCount = 6, apiKey, modelName, autoRoute = true, onStatus = null }) {
+  const cleanTopic = String(topic || '').trim() || 'Como evitar os erros invisíveis do seu projeto';
+  const count = Math.max(4, Math.min(10, Number(slideCount) || 6));
+
+  if (!apiKey) {
+    const slides = [
+      { title: cleanTopic, body: 'Arraste para ver o critério prático antes de decidir.', isCover: true },
+      { title: '1. O erro silencioso', body: 'A maioria começa pelo visual sem validar o método nem a rotina real.' },
+      { title: '2. O custo escondido', body: 'Improvisar no começo sempre cobra mais caro depois em tempo e retrabalho.' },
+      { title: '3. O critério certo', body: 'Defina uma única prioridade clara e teste na prática antes de aprovar.' },
+      { title: `Salve este guia`, body: `Comenta ${creator?.manychatKeyword || 'GUIA'} aqui embaixo que eu te envio o próximo passo.`, isCta: true }
+    ];
+    return { slides, caption: `${cleanTopic}\n\nSalve para consultar depois.\n\n#${(creator?.niche || 'conteudo').split(' ')[0].toLowerCase().replace(/[^a-z0-9]/g, '') || 'estrategia'} #carrossel #dicaspraticas`, generatedBy: 'Motor Local' };
+  }
+
+  const prompt = `Crie um CARROSSEL DE INSTAGRAM (${count} slides, formato 4:5) em português natural (PT-BR) para o criador abaixo.
+NUNCA use travessões (— ou –) nem as palavras proibidas do criador.
+
+${buildCreatorContext(creator)}
+
+TEMA / BASE: ${cleanTopic}
+${sourceScript ? `ROTEIRO DE REFERÊNCIA:\n${sourceScript.slice(0, 1200)}` : ''}
+
+Retorne EXATAMENTE este JSON:
+{
+  "slides": [
+    { "title": "Capa curta que gera curiosidade para deslizar (máx. 8 palavras)", "body": "Subtítulo curto complementar", "isCover": true },
+    { "title": "Título direto do slide 2", "body": "Texto objetivo de 2 a 3 linhas fáceis de ler no celular" }
+  ],
+  "caption": "Legenda PT-BR com 1ª linha até 125 caracteres, 2-3 termos de busca natural, 1 CTA único e 3 a 5 hashtags específicas (nunca #viral/#fyp/#reelsviral)."
+}`;
+
+  const { text, modelUsed, fellBackFrom } = await callGemini({ apiKey, modelName, taskType: 'carousel', autoRoute, prompt, expectJson: true, onStatus });
+  const parsed = cleanJsonResponse(text);
+  const slides = (parsed.slides || []).map((s, idx, arr) => ({
+    title: humanizeTextPtBr(s.title || '', creator?.forbiddenWords || '').text,
+    body: humanizeTextPtBr(s.body || '', creator?.forbiddenWords || '').text,
+    isCover: idx === 0 || Boolean(s.isCover),
+    isCta: idx === arr.length - 1 || Boolean(s.isCta)
+  }));
+  return {
+    slides,
+    caption: humanizeTextPtBr(parsed.caption || '', creator?.forbiddenWords || '').text,
+    modelUsed,
+    fellBackFrom,
+    generatedBy: `IA (${modelUsed})`
+  };
+}
+
+export async function generateStoriesSequence({ creator, goal = 'Conexão + Direct', topic = '', apiKey, modelName, autoRoute = true, onStatus = null }) {
+  const cleanTopic = String(topic || '').trim() || creator?.positioning || 'Bastidores reais do dia';
+  if (!apiKey) {
+    return {
+      frames: [
+        { frame: 1, sticker: 'Enquete (Sim / Já passei por isso)', text: `Bastidor rápido de hoje sobre ${cleanTopic.slice(0, 60)}. Você também trava nessa hora?` },
+        { frame: 2, sticker: 'Sem sticker (Prova / Contexto)', text: 'Olha o que aconteceu na prática quando ajustamos só esse critério inicial.' },
+        { frame: 3, sticker: 'Caixinha ou Termômetro', text: 'Qual parte disso ainda parece confusa para você hoje?' },
+        { frame: 4, sticker: `Botão / Palavra-chave Direct (${creator?.manychatKeyword || 'EUQUERO'})`, text: `Se quiser o material completo ou conversar sobre seu caso, me manda "${creator?.manychatKeyword || 'EUQUERO'}" no Direct.` }
+      ],
+      generatedBy: 'Motor Local'
+    };
+  }
+
+  const prompt = `Crie uma sequência estratégica de 4 a 5 STORIES DE INSTAGRAM para hoje em português natural (PT-BR).
+NUNCA use travessões (— ou –) nem as palavras proibidas do criador.
+
+${buildCreatorContext(creator)}
+
+OBJETIVO DE HOJE: ${goal}
+ASSUNTO / GANCHO: ${cleanTopic}
+
+Retorne EXATAMENTE este JSON:
+{
+  "frames": [
+    { "frame": 1, "sticker": "Nome do sticker ideal (ex: Enquete, Caixinha, Termômetro, Link, DM)", "text": "Texto exato curto na tela + o que mostrar/falar no frame" }
+  ]
+}`;
+
+  const { text, modelUsed, fellBackFrom } = await callGemini({ apiKey, modelName, taskType: 'stories', autoRoute, prompt, expectJson: true, onStatus });
+  const parsed = cleanJsonResponse(text);
+  return {
+    frames: (parsed.frames || []).map((f, i) => ({
+      frame: f.frame || i + 1,
+      sticker: humanizeTextPtBr(f.sticker || '', '').text,
+      text: humanizeTextPtBr(f.text || '', creator?.forbiddenWords || '').text
+    })),
+    modelUsed,
+    fellBackFrom,
+    generatedBy: `IA (${modelUsed})`
+  };
+}
+
+export async function generateEngagementPack({ creator, mode = 'comment', contextText = '', apiKey, modelName, autoRoute = true, onStatus = null }) {
+  const cleanCtx = String(contextText || '').trim();
+  if (!apiKey) {
+    return {
+      options: [
+        { label: 'Direto com opinião', text: 'Esse ponto muda tudo na prática, muita gente só percebe quando já gastou tempo e dinheiro errado.' },
+        { label: 'Complemento técnico leve', text: 'Concordo demais. Aqui no dia a dia a gente vê que o critério antes de executar resolve 80% do problema.' },
+        { label: 'Puxando conversa', text: mode === 'dm' ? `Oi! Vi que você curtiu o assunto. Quer que eu te mande o resumo prático por aqui?` : 'Total sentido. Você costuma aplicar isso logo no início ou só quando trava?' }
+      ],
+      generatedBy: 'Motor Local'
+    };
+  }
+
+  const modeLabel = mode === 'reply'
+    ? 'RESPONDER COMENTÁRIOS no próprio post/Reels (triando dúvida, elogio ou crítica com pergunta no final)'
+    : mode === 'dm'
+    ? 'MENSAGENS DE DIRECT / DM (entrega de palavra-chave, abordagem inicial e follow-up leve sem parecer robô)'
+    : 'COMENTAR EM POSTS DE OUTRAS PESSOAS (opinião autêntica de especialista, zero cara de bot)';
+
+  const prompt = `Gere 3 opções curtas e humanas em português (PT-BR) para ${modeLabel}.
+NUNCA use travessões (— ou –), nunca soe robótico e respeite o tom do criador.
+
+${buildCreatorContext(creator)}
+
+CONTEÚDO / COMENTÁRIO / PESSOA DE CONTEXTO:
+"""
+${cleanCtx || 'Post relevante do nicho do criador'}
+"""
+
+Retorne EXATAMENTE este JSON:
+{
+  "options": [
+    { "label": "Rótulo curto da abordagem", "text": "Texto pronto para copiar e enviar" }
+  ]
+}`;
+
+  const { text, modelUsed, fellBackFrom } = await callGemini({ apiKey, modelName, taskType: 'engagement', autoRoute, prompt, expectJson: true, onStatus });
+  const parsed = cleanJsonResponse(text);
+  return {
+    options: (parsed.options || []).map((o) => ({
+      label: humanizeTextPtBr(o.label || '', '').text,
+      text: humanizeTextPtBr(o.text || '', creator?.forbiddenWords || '').text
+    })),
+    modelUsed,
+    fellBackFrom,
+    generatedBy: `IA (${modelUsed})`
+  };
+}
+
+export async function repurposeLongContent({ creator, rawText = '', apiKey, modelName, autoRoute = true, onStatus = null }) {
+  const clean = String(rawText || '').trim();
+  if (!clean) throw new Error('Cole uma transcrição, texto ou roteiro longo antes de reaproveitar.');
+
+  if (!apiKey) {
+    return {
+      ideas: [
+        { format: 'Reels Topo (<30s)', modelId: 'codigo_viral', title: 'O ponto mais polêmico desse material resumido em 1 exemplo', bridge: 'Extraído do conteúdo longo enviado', angle: 'Abra direto na afirmação central sem introdução.' },
+        { format: 'Reels Meio (40s)', modelId: 'serie_01', title: 'O que todo mundo deveria conferir antes baseado nisso', bridge: 'Passo prático aplicável hoje', angle: 'Mostre 1 critério claro tirado do texto.' },
+        { format: 'Carrossel 4:5', modelId: 'serie_04', title: 'Checklist prático em 5 slides', bridge: 'Resumo visual para salvar', angle: 'Transforme os pontos centrais em slides curtos.' }
+      ],
+      generatedBy: 'Motor Local'
+    };
+  }
+
+  const prompt = `Transforme o material longo abaixo (vídeo, podcast, aula, artigo ou call) em 5 pautas prontas para Instagram (4 Reels usando os modelos Leislin/Código Viral + 1 Carrossel) para o criador abaixo.
+NUNCA use travessões (— ou –).
+
+${buildCreatorContext(creator)}
+
+CONTEÚDO ORIGINAL:
+"""
+${clean.slice(0, 8000)}
+"""
+
+Retorne EXATAMENTE este JSON:
+{
+  "ideas": [
+    {
+      "format": "Reels Topo (<30s) | Reels Meio (30-45s) | Reels Fundo (45-60s) | Carrossel",
+      "modelId": "codigo_viral | serie_01 | serie_02 | serie_03 | serie_04 | serie_05",
+      "title": "Gancho/Título forte em PT-BR pronto para usar",
+      "bridge": "Qual trecho ou ideia do material original sustenta essa pauta",
+      "angle": "Como gravar ou estruturar em 1 frase prática"
+    }
+  ]
+}`;
+
+  const { text, modelUsed, fellBackFrom } = await callGemini({ apiKey, modelName, taskType: 'repurpose', autoRoute, prompt, expectJson: true, onStatus });
+  const parsed = cleanJsonResponse(text);
+  return {
+    ideas: (parsed.ideas || []).map((it) => ({
+      ...it,
+      modelId: detectBestSeriesModelId({ title: it.title, suggestedModelId: it.modelId, bridge: it.bridge }),
+      title: humanizeTextPtBr(it.title || '', creator?.forbiddenWords || '').text,
+      bridge: humanizeTextPtBr(it.bridge || '', '').text,
+      angle: humanizeTextPtBr(it.angle || '', '').text
+    })),
+    modelUsed,
+    fellBackFrom,
+    generatedBy: `IA (${modelUsed})`
+  };
+}
+
+export async function auditInstagramProfile({ creator, profileText = '', apiKey, modelName, autoRoute = true, onStatus = null }) {
+  const clean = String(profileText || '').trim();
+  if (!clean) throw new Error('Cole os dados do seu perfil (nome, @, bio, link, destaques e fixados).');
+
+  if (!apiKey) {
+    return {
+      score: 74,
+      summary: 'Avaliação local inicial: conecte sua chave Gemini para revisão completa dos 12 critérios e reescrita da bio.',
+      strengths: ['Perfil informado para revisão'],
+      fixes: ['Garanta palavra-chave de busca no campo Nome', 'Deixe 1 proposta de valor clara + 1 CTA na bio'],
+      rewrittenName: `${creator?.name || 'Nome'} | ${creator?.niche?.split(' ')[0] || 'Especialista'}`,
+      rewrittenBio: `${creator?.positioning || 'Ajudo você com método e critério.'}\n👇 Comece por aqui`,
+      generatedBy: 'Motor Local'
+    };
+  }
+
+  const prompt = `Avalie este perfil do Instagram de 0 a 100 contra os 12 critérios (campo Nome com busca SEO, clareza de proposta em 3 segundos, autoridade sem arrogância, CTA único, link limpo, destaques estratégicos, 3 posts fixados e coerência visual).
+NUNCA use travessões (— ou –).
+
+${buildCreatorContext(creator)}
+
+PERFIL ENVIADO:
+"""
+${clean.slice(0, 4000)}
+"""
+
+Retorne EXATAMENTE este JSON:
+{
+  "score": 78,
+  "summary": "Diagnóstico direto do que está ajudando ou travando seguidores novos",
+  "strengths": ["Ponto forte 1", "Ponto forte 2"],
+  "fixes": ["O que perder pontos e como corrigir 1", "O que corrigir 2", "Sugestão para os 3 fixados/destaques"],
+  "rewrittenName": "Sugestão otimizada para o campo Nome (até 30 chars com termo de busca)",
+  "rewrittenBio": "Sugestão completa da Bio reescrita pronta para colar (até 150 chars)"
+}`;
+
+  const { text, modelUsed, fellBackFrom } = await callGemini({ apiKey, modelName, taskType: 'profile', autoRoute, prompt, expectJson: true, onStatus });
+  const parsed = cleanJsonResponse(text);
+  return {
+    ...parsed,
+    summary: humanizeTextPtBr(parsed.summary || '', '').text,
+    rewrittenBio: humanizeTextPtBr(parsed.rewrittenBio || '', creator?.forbiddenWords || '').text,
+    modelUsed,
+    fellBackFrom,
+    generatedBy: `IA (${modelUsed})`
+  };
+}
+
+export async function auditInstagramInsights({ creator, insightsText = '', apiKey, modelName, autoRoute = true, onStatus = null }) {
+  const clean = String(insightsText || '').trim();
+  if (!clean) throw new Error('Cole suas métricas ou lista de posts recentes para auditar.');
+
+  if (!apiKey) {
+    return {
+      working: ['Conecte sua chave Gemini para diagnóstico detalhado por formato, retenção e compartilhamentos.'],
+      stopDoing: ['Evite repetir formatos sem gancho nos primeiros 2 segundos'],
+      nextMoves: ['Dobre a aposta nos temas que tiveram mais salvamentos e envios por alcance'],
+      generatedBy: 'Motor Local'
+    };
+  }
+
+  const prompt = `Faça um diagnóstico pós-morte (auditoria de conteúdo) das métricas e posts abaixo para o criador. Identifique o que realmente gerou crescimento (salvamentos, envios, novos seguidores), por que funcionou e o que parar de produzir.
+NUNCA use travessões (— ou –).
+
+${buildCreatorContext(creator)}
+
+DADOS / INSIGHTS COLADOS:
+"""
+${clean.slice(0, 6000)}
+"""
+
+Retorne EXATAMENTE este JSON:
+{
+  "working": ["Padrão vencedor 1 com explicação do porquê funcionou", "Padrão vencedor 2"],
+  "stopDoing": ["O que está derrubando retenção/alcance e deve parar", "Formato fraco para cortar"],
+  "nextMoves": ["Próximo passo prático 1 para os próximos 7 dias", "Próximo passo 2"]
+}`;
+
+  const { text, modelUsed, fellBackFrom } = await callGemini({ apiKey, modelName, taskType: 'audit', autoRoute, prompt, expectJson: true, onStatus });
+  const parsed = cleanJsonResponse(text);
+  return {
+    ...parsed,
+    modelUsed,
+    fellBackFrom,
+    generatedBy: `IA (${modelUsed})`
   };
 }

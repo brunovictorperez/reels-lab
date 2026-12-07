@@ -25,6 +25,7 @@ export function createDefaultState() {
     settings: {
       geminiKey: '',
       geminiModel: 'gemini-4-hydrogen',
+      autoRouteModel: true,
       apiTier: 'free',
       theme: 'light',
       driveWebhookUrl: '',
@@ -131,7 +132,9 @@ Porque você pode ter certeza: emagrecer não é passar fome de dia para pagar a
         dom: { seriesId: '', episodeId: '', timeSlot: '18h00 – 19h30', note: 'Pausa estratégica / Gravar lote da semana' }
       }
     },
-    hotTopicsCache: {}
+    hotTopicsCache: {},
+    swipeFile: [],
+    dailyEngagement: {}
   };
 }
 
@@ -194,6 +197,7 @@ function mergeDefaults(loaded) {
   if (mergedSettings.theme !== 'light' && mergedSettings.theme !== 'dark') {
     mergedSettings.theme = 'light';
   }
+  mergedSettings.autoRouteModel = mergedSettings.autoRouteModel !== false;
 
   const creators = Array.isArray(loaded.creators) && loaded.creators.length ? loaded.creators : def.creators;
   // Migrate global Drive URL onto the first profile once so secondary profiles stay isolated
@@ -215,7 +219,9 @@ function mergeDefaults(loaded) {
     series: Array.isArray(loaded.series) ? loaded.series : def.series,
     episodes: Array.isArray(loaded.episodes) ? loaded.episodes : def.episodes,
     schedule: loaded.schedule || def.schedule,
-    hotTopicsCache: loaded.hotTopicsCache || {}
+    hotTopicsCache: loaded.hotTopicsCache || {},
+    swipeFile: Array.isArray(loaded.swipeFile) ? loaded.swipeFile : [],
+    dailyEngagement: (loaded.dailyEngagement && typeof loaded.dailyEngagement === 'object') ? loaded.dailyEngagement : {}
   };
 }
 
