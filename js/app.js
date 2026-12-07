@@ -413,7 +413,7 @@ function switchTab(tabId, subtabId = null) {
     resolvedSubtab = resolvedSubtab || 'lib-creator';
   } else if (tabId === 'tab-club') {
     resolvedTab = 'tab-factory';
-    resolvedSubtab = resolvedSubtab || 'out-script';
+    resolvedSubtab = resolvedSubtab || 'out-club';
   } else if (tabId === 'tab-planner') {
     resolvedTab = 'tab-library';
     resolvedSubtab = resolvedSubtab || 'lib-planner';
@@ -2346,8 +2346,16 @@ function renderFactoryContextBar() {
   if (!c) return;
   const nameEl = document.getElementById('factoryCreatorContextName');
   const nicheEl = document.getElementById('factoryCreatorContextNiche');
-  if (nameEl) nameEl.textContent = `${c.name} (${c.handle || '@perfil'})`;
-  if (nicheEl) nicheEl.textContent = c.niche ? `• ${c.niche}` : '• Clique em Preencher Rápido para configurar o nicho';
+  const bannerEl = document.getElementById('emptyProfileBanner');
+  const quickFillBtn = document.getElementById('factoryQuickFillDnaBtn');
+
+  if (nameEl) nameEl.textContent = `${c.name} (${c.handle || '@seuperfil'})`;
+  if (nicheEl) nicheEl.textContent = c.niche ? `• ${c.niche}` : '• Nicho ainda em aberto';
+
+  const hasCustomProfile = Boolean((c.niche || '').trim());
+  const isNeutralPlaceholder = !hasCustomProfile && (!c.name || c.name === 'Meu Perfil');
+  if (bannerEl) bannerEl.classList.toggle('hidden', hasCustomProfile);
+  if (quickFillBtn) quickFillBtn.classList.toggle('hidden', isNeutralPlaceholder);
 }
 
 function renderSeriesPartsStrip() {
@@ -2412,14 +2420,14 @@ function renderQuickFillFactory() {
     );
 
     if (!items.length) {
-      chipsEl.innerHTML = `<div class="muted-xs">Escreva uma dor ou desejo personalizado abaixo para salvar e usar na hora.</div>`;
+      chipsEl.innerHTML = `<div class="muted-xs">Nenhuma dor ou desejo salvo ainda. Adicione abaixo ou configure seu Perfil.</div>`;
     } else {
       chipsEl.innerHTML = items.map((it) => `
         <div class="qf-chip-row">
           <button type="button" class="qf-chip" data-kind="${it.kind}" data-text="${escapeHtml(it.text)}" data-model="${it.modelId}" data-funnel="${it.funnel}">
             <span class="qf-chip-tag">${escapeHtml(it.label)}</span>${escapeHtml(it.text)}
           </button>
-          <button type="button" class="qf-chip-del" data-kind="${it.kind}" data-text="${escapeHtml(it.text)}" title="Remover item">×</button>
+          <button type="button" class="qf-chip-del" data-kind="${it.kind}" data-text="${escapeHtml(it.text)}" title="Apagar este item do perfil">×</button>
         </div>
       `).join('');
 
@@ -2592,6 +2600,10 @@ function setFactorySourceNews(newsObj = null) {
       preview.classList.add('hidden');
     }
   }
+  const sourceDetails = document.getElementById('sourceNewsDetails');
+  if (sourceDetails) {
+    sourceDetails.open = Boolean(currentAttachedNews || url);
+  }
 }
 
 function getFactorySourceNews() {
@@ -2618,6 +2630,10 @@ function updateModelRuleHint() {
 function wireFactoryTab() {
   document.getElementById('factoryEditDnaBtn').addEventListener('click', () => {
     switchTab('tab-creator');
+  });
+
+  document.getElementById('emptyProfileSetupBtn')?.addEventListener('click', () => {
+    switchTab('tab-library', 'lib-creator');
   });
 
   document.getElementById('factoryQuickFillDnaBtn').addEventListener('click', async () => {
@@ -3008,13 +3024,13 @@ function wireFactoryTab() {
     showToast('Pronto para criar um novo episódio!', 'ok');
   });
 
-  // Send to Teleprompter / Club (inside integrated studio or direct scroll)
+  // Send to Teleprompter / Club (sub-aba dedicada out-club)
   document.getElementById('sendToTeleprompterBtn').addEventListener('click', () => {
     const script = document.getElementById('o_script').value;
     const clubEl = document.getElementById('club_scriptInput');
     if (clubEl) clubEl.value = script;
     updateTeleprompterText(script);
-    switchTab('tab-factory', 'out-script');
+    switchTab('tab-factory', 'out-club');
     document.getElementById('teleprompterCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 
@@ -3023,9 +3039,12 @@ function wireFactoryTab() {
     const clubEl = document.getElementById('club_scriptInput');
     if (clubEl) clubEl.value = script;
     updateTeleprompterText(script);
-    switchTab('tab-factory', 'out-script');
+    switchTab('tab-factory', 'out-club');
     document.getElementById('clubAnalysisCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    document.getElementById('runClubAnalysisBtn').click();
+    const hasAutoResult = !document.getElementById('clubResultBox')?.classList.contains('hidden');
+    if (!hasAutoResult && script.trim()) {
+      document.getElementById('runClubAnalysisBtn').click();
+    }
   });
 }
 
@@ -3768,6 +3787,8 @@ function loadEpisodeIntoFactory(ep) {
   updateTeleprompterText(ep.script || '');
   document.getElementById('clubResultBox')?.classList.add('hidden');
   document.getElementById('clubDiffBox')?.classList.add('hidden');
+  const sendClubBtn = document.getElementById('sendToClubBtn');
+  if (sendClubBtn) sendClubBtn.textContent = '🔍 Ver Auditoria / Clube IA';
   updateCoverPreview();
 }
 
@@ -3836,6 +3857,8 @@ function clearFactoryFields({ keepSeriesFree = false } = {}) {
   updateTeleprompterText('');
   document.getElementById('clubResultBox')?.classList.add('hidden');
   document.getElementById('clubDiffBox')?.classList.add('hidden');
+  const sendClubBtn = document.getElementById('sendToClubBtn');
+  if (sendClubBtn) sendClubBtn.textContent = '🔍 Ver Auditoria / Clube IA';
   updateCoverPreview();
 }
 
@@ -3942,6 +3965,8 @@ function wireClubAndTeleprompter() {
       document.getElementById('clubResultBox').classList.remove('hidden');
       document.getElementById('clubDiffBox').classList.remove('hidden');
       document.getElementById('clubScoreValue').textContent = `${res.score}%`;
+      const sendClubBtn = document.getElementById('sendToClubBtn');
+      if (sendClubBtn) sendClubBtn.textContent = `🔍 Clube IA (${res.score}%)`;
       const badge = document.getElementById('clubScoreBadge');
       badge.textContent = res.score >= 85 ? '✅ Padrão Clube IA 85%+ — Pode Gravar!' : res.score >= 70 ? '⚠️ Entre 70% e 84% — Vale lapidar antes de gravar' : '❌ Abaixo de 70% — Ajuste antes de gravar';
       document.getElementById('clubVerdict').textContent = `${res.verdict} (${res.generatedBy})`;
@@ -4631,16 +4656,19 @@ function renderFaqAccordion() {
 function renderClubAuditSummary(clubAudit, generatedBy = '') {
   const resultBox = document.getElementById('clubResultBox');
   const diffBox = document.getElementById('clubDiffBox');
+  const sendClubBtn = document.getElementById('sendToClubBtn');
   if (!resultBox) return;
 
   if (!clubAudit || typeof clubAudit.score !== 'number') {
     resultBox.classList.add('hidden');
     diffBox?.classList.add('hidden');
+    if (sendClubBtn) sendClubBtn.textContent = '🔍 Ver Auditoria / Clube IA';
     return;
   }
 
   resultBox.classList.remove('hidden');
   diffBox?.classList.add('hidden');
+  if (sendClubBtn) sendClubBtn.textContent = `🔍 Clube IA (${clubAudit.score}%)`;
   document.getElementById('clubScoreValue').textContent = `${clubAudit.score}%`;
   const badge = document.getElementById('clubScoreBadge');
   badge.textContent = clubAudit.score >= 85

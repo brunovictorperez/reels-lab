@@ -36,102 +36,32 @@ export function createDefaultState() {
     creators: [
       {
         id: creatorId,
-        name: 'Criador Principal',
+        name: 'Meu Perfil',
         handle: '@seuperfil',
-        professionId: 'nutricao',
-        niche: 'Nutrição Comportamental e Emagrecimento sem Dieta Restritiva',
-        positioning: 'Ajudo mulheres com rotina corrida a emagrecerem comendo o que gostam, sem terrorismo nutricional.',
-        targetGroupPrefix: 'A mulher que',
-        audience: 'Mulheres de 25 a 45 anos que trabalham fora, têm pouco tempo e vivem no efeito sanfona.',
-        pains: '1. Chega do trabalho exausta à noite e ataca a geladeira.\n2. Começa dieta segunda-feira e desiste na sexta.\n3. Sente culpa toda vez que come um doce.',
-        desires: '1. Emagrecer sem cortar pão, arroz ou chocolate.\n2. Ter uma rotina alimentar prática mesmo sem tempo.\n3. Sentir orgulho ao se olhar no espelho sem paranoia.',
-        objections: '"Não tenho tempo de cozinhar marmita", "Tudo saudável é caro e sem graça", "Já tentei de tudo e nada funciona comigo".',
+        professionId: '',
+        niche: '',
+        positioning: '',
+        targetGroupPrefix: 'A pessoa que',
+        audience: '',
+        pains: '',
+        desires: '',
+        objections: '',
         pronoun: 'você',
-        tone: 'Direto, acolhedor, conversa de amiga no café, zero palavras difíceis.',
-        forbiddenWords: 'adesão ao planejamento alimentar, déficit calórico severo, outrossim, hodiernamente, oi gente tudo bem',
-        product: 'Acompanhamento Nutricional Leveza (Consultoria + Cardápio Flexível)',
-        manychatKeyword: 'LEVEZA',
-        brandColor: '#EC4899',
-        visualStyle: 'Estética editorial moderna, luz natural quente, fundo limpo com contraste forte para texto branco e destaque vibrante.',
+        tone: 'Calmo, claro, conversacional e direto ao ponto.',
+        forbiddenWords: 'oi gente tudo bem, pulo do gato, fórmula mágica, alavancar, mindset, destravar, disruptivo, sinergia',
+        product: '',
+        manychatKeyword: '',
+        brandColor: '#5E5CE6',
+        visualStyle: '',
         driveWebhookUrl: '',
         driveOnlyActive: true,
         driveLastSync: null,
         driveFolderUrl: ''
       }
     ],
-    series: [
-      {
-        id: serie1Id,
-        creatorId,
-        name: 'A mulher que...',
-        modelId: 'serie_03',
-        description: 'Situações hiperespecíficas do dia a dia que geram identificação imediata.',
-        color: '#EC4899',
-        createdAt: new Date().toISOString()
-      },
-      {
-        id: serie2Id,
-        creatorId,
-        name: 'Como emagrecer sem cortar tudo que você gosta',
-        modelId: 'serie_04',
-        description: 'Série fixa com alternativas práticas em cada episódio (o nome se mantém, muda a solução).',
-        color: '#8B5CF6',
-        createdAt: new Date().toISOString()
-      }
-    ],
-    episodes: [
-      {
-        id: 'ep_demo_1',
-        creatorId,
-        seriesId: serie1Id,
-        partNumber: 1,
-        title: 'A mulher que passa o dia sem comer e ataca a geladeira à noite',
-        onScreenText: 'A mulher que passa o dia sem comer... (Parte 1)',
-        headlines: [
-          'O SEGREDO da fome noturna 🤯',
-          'A mulher que não come de dia...',
-          'PARE de culpar sua força de vontade'
-        ],
-        funnelStage: 'topo',
-        viralGoal: 'share',
-        status: 'roteiro',
-        score: 88,
-        validation: {
-          problem: 'Pular refeições na correria e descontar tudo à noite achando que é falta de disciplina.',
-          learn: 'Como fazer um lanche estratégico às 16h quebra o ciclo da compulsão noturna.',
-          lifeChange: 'Para de sentir culpa à noite e consegue emagrecer comendo com tranquilidade.'
-        },
-        script: `[00-03s | GANCHO + BENEFÍCIO]
-A mulher que passa o dia inteiro sem comer e chega à noite atacando a geladeira não deveria achar que o problema é falta de força de vontade. E nos próximos 30 segundos eu vou te mostrar o ajuste simples que desliga essa fome de leão.
-
-[03-18s | DESENVOLVIMENTO / IDENTIFICAÇÃO]
-Eu sei que você sai de casa correndo, toma só um café, resolve mil pepinos no trabalho e quando vê já são cinco da tarde. Aí você passa o dia orgulhosa porque "quase não comeu". Só que quando você abre a porta de casa às oito da noite, seu corpo está em modo de emergência — e você come até o reboco da parede.
-
-[18-32s | SOLUÇÃO PRÁTICA — MOSTRE!]
-Eu, no seu lugar, não tentaria jantar uma folha de alface. Olha aqui na minha mão: duas coisas que cabem na bolsa — um iogurte proteico ou um punhado de castanhas com uma fruta às 16h. Você chega em casa com 50% menos fome e consegue escolher o que quer comer.
-
-[32-42s | QUEBRA DE OBJEÇÃO & CTA]
-Porque você pode ter certeza: emagrecer não é passar fome de dia para pagar a conta à noite. Se você já atacou a geladeira depois de um dia corrido, comenta LEVEZA aqui embaixo que eu te mando meu guia de lanches de 2 minutos no Direct. [CORTE SECO]`,
-        caption: `Você também passa o dia "segurando a onda" e quando chega em casa parece que não tem fundo? 😅\n\nO nome disso não é falta de vergonha na cara. É biologia básica: quando você fica 6 a 8 horas sem energia, seu cérebro ativa o alarme de sobrevivência e vai pedir exatamente o alimento mais calórico e rápido da cozinha.\n\nO segredo não é fechar a boca à noite — é colocar um lanche inteligente no meio da tarde (mesmo sem estar morrendo de fome ainda). Comenta LEVEZA aqui embaixo que eu te envio no Direct minha lista de 5 lanches que cabem na bolsa e seguram a fome até o jantar!\n\n#emagrecimentosaudavel #nutricaosemterrorismo #rotinasaudavel #compulsaonoturna`,
-        editingPrompt: `DIREÇÃO DE GRAVAÇÃO E EDIÇÃO (IA / CAPCUT):\n- Câmera na altura dos olhos (use o Teleprompter do Reels Lab).\n- [00-03s]: Comece falando SEM cumprimentar ("oi gente"). Texto grande fixo acima da cabeça: "A mulher que passa o dia sem comer... (Parte 1)". Zoom-in rápido de 105% para 115% na palavra "geladeira".\n- [03-18s]: Cortes secos removendo toda respiração/silêncio (jump cuts dinâmicos a cada frase).\n- [18-32s]: Mostre na câmera (B-Roll ou segurando na mão) o iogurte / fruta / castanhas no segundo exato em que citar.\n- [32-42s]: Legenda dinâmica palavra por palavra (estilo amarelo/branco com contorno preto) na área segura central. Efeito sonoro sutil ("pop") quando aparecer a palavra "LEVEZA".\n- FINAL (Porta na Cara): Corte o vídeo imediatamente na última sílaba de "Direct", sem sorriso longo ou despedida.`,
-        coverImagePrompt: 'Fotografia editorial vertical 9:16 moderna, mulher confiante em cozinha iluminada pela luz natural da manhã segurando uma tigela colorida e saudável, fundo levemente desfocado para leitura nítida de texto no topo, paleta rosa coral e roxo suave, alta nitidez.',
-        coverDataUrl: '',
-        coverBgDataUrl: '',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-      }
-    ],
-    schedule: {
-      [creatorId]: {
-        seg: { seriesId: serie1Id, episodeId: 'ep_demo_1', timeSlot: '18h00 – 19h30', note: 'Postar Parte 1 e responder comentários na 1ª hora' },
-        ter: { seriesId: serie2Id, episodeId: '', timeSlot: '12h00 – 13h00', note: 'Gravar Parte 1 da série fixa' },
-        qua: { seriesId: serie1Id, episodeId: '', timeSlot: '18h00 – 19h30', note: 'Parte 2 da série A mulher que...' },
-        qui: { seriesId: serie2Id, episodeId: '', timeSlot: '09h00 – 11h00', note: 'Parte 2 com foco em Salvamentos' },
-        sex: { seriesId: serie1Id, episodeId: '', timeSlot: '12h00 – 13h00', note: 'Parte 3 fechando a semana' },
-        sab: { seriesId: '', episodeId: '', timeSlot: '09h00 – 11h00', note: 'Opcional / Caixinha de dúvidas para novos episódios' },
-        dom: { seriesId: '', episodeId: '', timeSlot: '18h00 – 19h30', note: 'Pausa estratégica / Gravar lote da semana' }
-      }
-    },
+    series: [],
+    episodes: [],
+    schedule: {},
     hotTopicsCache: {},
     swipeFile: [],
     dailyEngagement: {}
@@ -308,7 +238,7 @@ export function parseCreatorFieldItems(rawText, kind = 'pain') {
   const splitter = kind === 'objection' ? /[,;\n]+/ : /\n+/;
   return txt
     .split(splitter)
-    .map((line) => line.replace(/^\d+[\.\)\-\s]+/, '').replace(/^["']|["']$/g, '').trim())
+    .map((line) => line.trim().replace(/^\d+[\.\)\-\s]+/, '').trim().replace(/^["'“”]+|["'“”]+$/g, '').trim())
     .filter(Boolean);
 }
 

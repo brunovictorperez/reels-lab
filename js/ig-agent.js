@@ -86,7 +86,7 @@ export const HOOK_FORMULAS = [
     id: 9,
     name: 'Copie Isto',
     template: 'Salva e copia {esse modelo/critério}. Levei {tempo} para acertar.',
-    example: 'Copia esses 3 critérios antes de aprovar qualquer marcenaria. Evita dor de cabeça por anos.',
+    example: 'Copia esses 3 critérios antes de fechar qualquer orçamento. Evita dor de cabeça por anos.',
     onScreen: 'COPIA ESSE CRITÉRIO',
     bestFor: 'Salvamentos e envios no Direct (checklists, modelos e frases prontas).',
     match: /^\s*(?:copia|salva|rouba|pega)\s+(?:esse|essa|este|esta|meu|minha)|aqui\s+est[aá]\s+o\s+modelo/i
@@ -637,7 +637,7 @@ export function renderCarouselSlideCanvas(canvas, {
   body = '',
   slideIndex = 0,
   totalSlides = 5,
-  handle = '@brunoperez.arq',
+  handle = '@seuperfil',
   accentColor = '#5E5CE6',
   theme = 'light',
   isCover = false,

@@ -124,11 +124,12 @@
 
           <!-- SUBTAB 1: NOTÍCIAS & X TRENDS -->
           <div id="radar-news" class="subtab-panel active">
-            <div class="card">
-              <div class="radar-controls">
+            <details class="card mb-12">
+              <summary style="cursor:pointer;font-weight:700;">⚡ Busca Rápida por Assunto (gera 5 pautas direto por palavra-chave)</summary>
+              <div class="radar-controls mt-12">
                 <div class="form-group flex-1" style="margin-bottom:0;">
-                  <label>Assunto específico no Google Notícias (opcional)</label>
-                  <input type="text" id="radarQueryInput" class="input" placeholder="Ex: inteligência artificial, reforma, mercado imobiliário... ou deixe vazio" />
+                  <label>Assunto específico (opcional)</label>
+                  <input type="text" id="radarQueryInput" class="input" placeholder="Ex: inteligência artificial, produtividade, finanças pessoais..." />
                 </div>
                 <div class="form-group radar-date-group" style="margin-bottom:0;">
                   <label>Período</label>
@@ -141,16 +142,16 @@
                   </select>
                 </div>
                 <button id="searchTrendsBtn" class="btn btn-gradient btn-lg">
-                  <span>🔍 Buscar Notícias &amp; Gerar 5 Pautas</span>
+                  <span>🔍 Gerar 5 Pautas Agora</span>
                 </button>
               </div>
-            </div>
+            </details>
 
             <div id="radarStatusBanner" class="info-banner hidden mt-12"></div>
             <div id="radarResults" class="radar-grid"></div>
             <div id="radarSources" class="sources-box hidden"></div>
 
-            <div class="subtabs mt-16" id="radarSourceSubtabs">
+            <div class="subtabs mt-12" id="radarSourceSubtabs">
               <button type="button" id="radarModeGoogleBtn" class="subtab active" data-radar-mode="google">📰 Portal Google News</button>
               <button type="button" id="radarModeXBtn" class="subtab" data-radar-mode="x">𝕏 Trending Topics Brasil (3 dias)</button>
             </div>
@@ -160,7 +161,7 @@
               <div class="portal-header">
                 <div>
                   <h3>📰 Portal <em class="serif-italic">Google News</em> (Ao Vivo)</h3>
-                  <p class="muted-sm">Atualize todas as categorias de uma vez, navegue entre editorias e selecione notícias de várias categorias simultaneamente antes de gerar as pautas.</p>
+                  <p class="muted-sm">Atualize todas as categorias de uma vez, navegue entre editorias e marque notícias para gerar pautas de aprovação.</p>
                 </div>
                 <div class="inline-controls">
                   <select id="radarPortalDateFilter" class="input input-compact" title="Filtrar período das notícias">
@@ -175,7 +176,7 @@
               </div>
 
               <div class="portal-search-bar mt-12">
-                <input type="search" id="radarPortalSearchInput" class="input flex-1" placeholder="Pesquisar assunto específico no Portal Google News (ex: taxa selic, reforma, imóveis)..." />
+                <input type="search" id="radarPortalSearchInput" class="input flex-1" placeholder="Pesquisar assunto no Portal Google News (ex: taxa selic, tecnologia, mercado)..." />
                 <div class="inline-controls">
                   <button type="button" id="radarPortalSearchBtn" class="btn btn-primary btn-sm">🔍 Pesquisar no Portal</button>
                   <button type="button" id="clearPortalSearchBtn" class="btn btn-secondary btn-xs hidden" title="Limpar busca do portal">✕ Limpar</button>
@@ -253,7 +254,7 @@
                 <p class="muted-sm">Cole um gancho que funcionou no seu nicho. O motor local identifica qual das <strong>26 fórmulas</strong> foi usada e calcula o Hook Score.</p>
                 <div class="form-group mt-12">
                   <label for="swipe_hookInput">Gancho / Primeira Frase do Vídeo de Referência</label>
-                  <textarea id="swipe_hookInput" class="input" rows="3" placeholder="Ex: 820 mil imóveis ficaram sem luz em SP e a maioria não aguenta 2 horas sem ar."></textarea>
+                  <textarea id="swipe_hookInput" class="input" rows="3" placeholder="Ex: 70% das pessoas erram isso logo nos primeiros 5 minutos e nem percebem."></textarea>
                 </div>
                 <div class="grid-2-tight">
                   <div class="form-group">
@@ -294,33 +295,80 @@
           </div>
 
           <!-- ACTIVE CREATOR CONTEXT BAR -->
-          <div class="context-bar card mb-16">
+          <div class="context-bar card mb-12">
             <div class="context-bar-info">
-              <span class="badge-pill">Criando para</span>
-              <strong id="factoryCreatorContextName">Criador Principal</strong>
-              <span class="muted-sm" id="factoryCreatorContextNiche">Nicho</span>
+              <span class="badge-pill">Perfil ativo</span>
+              <strong id="factoryCreatorContextName">Meu Perfil</strong>
+              <span class="muted-sm" id="factoryCreatorContextNiche">• Nicho em aberto</span>
             </div>
             <div class="inline-controls">
-              <button type="button" id="factoryQuickFillDnaBtn" class="btn btn-secondary btn-sm">⚡ Preencher Rápido (Criador)</button>
-              <button type="button" id="factoryEditDnaBtn" class="btn btn-secondary btn-sm">✏️ Editar DNA</button>
+              <button type="button" id="factoryQuickFillDnaBtn" class="btn btn-secondary btn-sm" title="Usa seu nicho e nome para preencher automaticamente o DNA e 5 séries">✨ Completar Perfil com IA</button>
+              <button type="button" id="factoryEditDnaBtn" class="btn btn-secondary btn-sm">✏️ Configurar Perfil</button>
             </div>
           </div>
 
+          <div id="emptyProfileBanner" class="info-banner mb-16 hidden">
+            <span>👋 <strong>Perfil em aberto:</strong> você já pode gerar roteiros livres agora ou configurar seu nicho e tom de voz para resultados sob medida.</span>
+            <button type="button" id="emptyProfileSetupBtn" class="btn btn-primary btn-xs">✏️ Configurar Meu Perfil</button>
+          </div>
+
           <div class="factory-layout">
-            <!-- LEFT: 3-STEP GUIDED EPISODE SETUP -->
+            <!-- LEFT: FLUXO ENXUTO EM 2 PASSOS + AVANÇADO OPCIONAL -->
             <div class="factory-config card">
-              <!-- STEP 1 -->
+              <!-- STEP 1: TEMA NO TOPO -->
               <div class="step-section">
                 <div class="step-header">
                   <span class="step-number">1</span>
                   <div>
-                    <div class="step-title">Série &amp; Formato</div>
-                    <div class="muted-xs">Escolha a pasta ou crie uma série nova</div>
+                    <div class="step-title">Qual é o tema deste vídeo?</div>
+                    <div class="muted-xs">Escreva uma ideia ou peça sugestões prontas</div>
+                  </div>
+                </div>
+
+                <div class="form-group mt-8">
+                  <textarea id="f_topic" class="input" rows="3" placeholder="Ex: Qual dúvida, erro comum ou assunto você quer explicar neste vídeo?"></textarea>
+                  <div class="inline-controls mt-6">
+                    <button type="button" id="suggestIdeasBtn" class="btn btn-secondary btn-sm">💡 Sugerir 5 Ideias</button>
+                    <button type="button" id="pickViralHookBtn" class="btn btn-secondary btn-sm">🪝 26 Fórmulas de Gancho</button>
+                  </div>
+                </div>
+
+                <div id="ideasSuggestionBox" class="ideas-box hidden"></div>
+
+                <!-- BIBLIOTECA INTERATIVA DAS 26 FÓRMULAS DE GANCHO (IG-REEL PT-BR) -->
+                <div id="hookPickerBox" class="sub-card hidden">
+                  <div class="label-between mb-6">
+                    <strong style="font-size:0.82rem;">🪝 26 Fórmulas de Gancho (Inspiração PT-BR)</strong>
+                    <button type="button" id="closeHookPickerBtn" class="btn btn-secondary btn-xs">✕</button>
+                  </div>
+                  <div id="hookFormulaList" class="hook-formula-list"></div>
+                </div>
+
+                <details id="sourceNewsDetails" class="pre-questions mt-8">
+                  <summary>📰 Notícia / Link de Referência (Opcional)</summary>
+                  <div id="f_sourceNewsCard" class="attached-news-card mt-8">
+                    <div class="inline-controls">
+                      <input type="url" id="f_sourceNewsUrl" class="input flex-1" placeholder="Cole o link da notícia ou envie pelo Radar..." />
+                      <a id="f_sourceNewsOpenLink" class="btn btn-secondary btn-xs hidden" href="#" target="_blank" rel="noopener noreferrer">↗ Abrir</a>
+                      <button type="button" id="clearSourceNewsBtn" class="btn btn-secondary btn-xs hidden" title="Remover notícia anexada">✕</button>
+                    </div>
+                    <div id="f_sourceNewsPreview" class="muted-xs mt-6 hidden"></div>
+                  </div>
+                </details>
+              </div>
+
+              <!-- STEP 2: PASTA & FORMATO COMPACTO -->
+              <div class="step-section">
+                <div class="step-header">
+                  <span class="step-number">2</span>
+                  <div>
+                    <div class="step-title">Pasta &amp; Formato (Opcional)</div>
+                    <div class="muted-xs">Salve em uma série ou deixe avulso</div>
                   </div>
                 </div>
 
                 <div id="trendSeriesNotice" class="info-banner mt-8 hidden">
-                  📌 <strong>Tema vindo do Radar (notícia anexada):</strong> gere agora mesmo <strong>sem pasta definida</strong> ou escolha uma <strong>Pasta</strong> e o <strong>Nº da Parte</strong> abaixo.
+                  📌 <strong>Tema vindo do Radar (notícia anexada):</strong> gere agora mesmo <strong>sem pasta definida</strong> ou escolha uma <strong>Pasta</strong> abaixo.
                 </div>
 
                 <div class="form-group mt-8">
@@ -336,7 +384,7 @@
                 <div id="newSeriesBox" class="sub-card hidden">
                   <div class="form-group">
                     <label>Nome da Nova Série</label>
-                    <input type="text" id="ns_name" class="input" placeholder='Ex: "Como reformar sem dor de cabeça"' />
+                    <input type="text" id="ns_name" class="input" placeholder='Ex: "3 erros que custam caro no dia a dia"' />
                   </div>
                   <div class="form-group">
                     <label>Modelo Base</label>
@@ -355,137 +403,101 @@
                   </div>
                   <div class="form-group">
                     <label>Nº da Parte</label>
-                    <input type="number" id="f_partNumber" class="input" min="1" placeholder="Ex: 1, 2, 4..." />
+                    <input type="number" id="f_partNumber" class="input" min="1" placeholder="Ex: 1, 2..." />
                   </div>
                 </div>
 
                 <div id="modelRuleHint" class="rule-hint"></div>
               </div>
 
-              <!-- STEP 2 -->
+              <!-- BOTÃO PRINCIPAL ACIMA DA DOBRA -->
               <div class="step-section">
-                <div class="step-header">
-                  <span class="step-number">2</span>
-                  <div>
-                    <div class="step-title">Preenchimento Rápido &amp; Tema</div>
-                    <div class="muted-xs">Puxe uma dor do Criador Ativo ou das 33 Profissões</div>
-                  </div>
-                </div>
-
-                <div class="sub-card mt-8 qf-box">
-                  <div class="label-between" style="margin-bottom:8px;">
-                    <span class="muted-xs" style="font-weight:700;text-transform:uppercase;letter-spacing:0.04em;">⚡ Preenchimento Rápido</span>
-                    <div class="segmented-mini">
-                      <button type="button" id="qfModeCreatorBtn" class="seg-mini-btn active">Do Criador Ativo</button>
-                      <button type="button" id="qfModeProfBtn" class="seg-mini-btn">33 Profissões</button>
-                    </div>
-                  </div>
-
-                  <div id="qfCreatorPanel">
-                    <div id="qfCreatorChips" class="chip-wrap"></div>
-                    <div class="qf-custom-bar mt-8">
-                      <select id="qfCustomType" class="input qf-custom-select" title="Tipo de item personalizado">
-                        <option value="pain">Dor</option>
-                        <option value="desire">Desejo</option>
-                        <option value="objection">Objeção</option>
-                      </select>
-                      <input type="text" id="qfCustomInput" class="input flex-1" placeholder="Escreva dor, desejo ou objeção personalizada..." />
-                      <button type="button" id="qfAddCustomBtn" class="btn btn-primary btn-sm">+ Usar &amp; Salvar</button>
-                    </div>
-                    <button type="button" id="qfFillFromCreatorBtn" class="btn btn-secondary btn-sm btn-block mt-8">
-                      ✨ Puxar Dor + Perguntas do Criador Ativo
-                    </button>
-                  </div>
-
-                  <div id="qfProfPanel" class="hidden">
-                    <select id="qfProfSelect" class="input"></select>
-                    <div id="qfProfIdeas" class="chip-wrap mt-8"></div>
-                  </div>
-                </div>
-
-                <div id="f_sourceNewsCard" class="sub-card attached-news-card mt-8">
-                  <label>📰 Notícia de Referência para a IA (opcional / Radar)</label>
-                  <div class="inline-controls">
-                    <input type="url" id="f_sourceNewsUrl" class="input flex-1" placeholder="Cole o link da notícia ou envie pelo Radar..." />
-                    <a id="f_sourceNewsOpenLink" class="btn btn-secondary btn-xs hidden" href="#" target="_blank" rel="noopener noreferrer">↗ Abrir</a>
-                    <button type="button" id="clearSourceNewsBtn" class="btn btn-secondary btn-xs hidden" title="Remover notícia anexada">✕</button>
-                  </div>
-                  <div id="f_sourceNewsPreview" class="muted-xs mt-6 hidden"></div>
-                </div>
-
-                <div class="form-group">
-                  <label>Tema / Situação Específica deste Episódio</label>
-                  <textarea id="f_topic" class="input" rows="2" placeholder="Ex: A pessoa que reforma sem projeto executivo e gasta o dobro..."></textarea>
-                  <div class="inline-controls mt-6">
-                    <button type="button" id="suggestIdeasBtn" class="btn btn-secondary btn-sm">💡 5 Ideias IA</button>
-                    <button type="button" id="pickViralHookBtn" class="btn btn-secondary btn-sm">🪝 26 Fórmulas de Gancho</button>
-                  </div>
-                </div>
-
-                <div id="ideasSuggestionBox" class="ideas-box hidden"></div>
-
-                <!-- BIBLIOTECA INTERATIVA DAS 26 FÓRMULAS DE GANCHO (IG-REEL PT-BR) -->
-                <div id="hookPickerBox" class="sub-card hidden">
-                  <div class="label-between mb-6">
-                    <strong style="font-size:0.82rem;">🪝 26 Fórmulas de Gancho (Inspiração PT-BR)</strong>
-                    <button type="button" id="closeHookPickerBtn" class="btn btn-secondary btn-xs">✕</button>
-                  </div>
-                  <div id="hookFormulaList" class="hook-formula-list"></div>
-                </div>
-
-                <div class="grid-2-tight">
-                  <div class="form-group">
-                    <label>Etapa do Funil</label>
-                    <select id="f_funnelStage" class="input"></select>
-                  </div>
-                  <div class="form-group">
-                    <label>Objetivo Viral</label>
-                    <select id="f_viralGoal" class="input"></select>
-                  </div>
-                </div>
-
-                <details class="pre-questions" open>
-                  <summary>📋 Dor, Orientação &amp; Desejo deste Episódio (Editável)</summary>
-                  <div class="form-group mt-8">
-                    <label>1. Dor / Problema específico deste vídeo</label>
-                    <input type="text" id="f_qProblem" class="input" placeholder="Ex: Estoura o orçamento da reforma na metade da obra..." />
-                  </div>
-                  <div class="form-group">
-                    <label>2. Única orientação prática que a pessoa aprende</label>
-                    <input type="text" id="f_qLearn" class="input" placeholder="1 passo simples aplicável hoje" />
-                  </div>
-                  <div class="form-group" style="margin-bottom:4px;">
-                    <label>3. Desejo / Transformação na vida da pessoa</label>
-                    <input type="text" id="f_qLifeChange" class="input" placeholder="Benefício concreto que ela conquista" />
-                  </div>
-                </details>
-
-                <div class="form-group mt-12">
-                  <label for="f_customInstructions">📝 Instruções Personalizadas para a IA (opcional)</label>
-                  <textarea id="f_customInstructions" class="input" rows="3" placeholder="Ex: Use tom mais direto e irônico, dê um exemplo de apartamento de 70m², finalize com palavra-chave VÉRTICE..."></textarea>
-                  <div class="muted-xs mt-6">Orientações livres aplicadas apenas nesta geração, sem alterar o DNA principal.</div>
-                </div>
-              </div>
-
-              <!-- STEP 3 -->
-              <div class="step-section step-section-last">
                 <button type="button" id="generateEpisodeBtn" class="btn btn-gradient btn-block btn-lg">
                   ⚡ Gerar Pacote Completo (Roteiro + Clube IA)
                 </button>
               </div>
+
+              <!-- DIRECIONAMENTO AVANÇADO RECOLHIDO POR PADRÃO -->
+              <div class="step-section step-section-last">
+                <details id="advancedFactoryDetails" class="pre-questions">
+                  <summary>⚙️ Direcionamento Opcional (Dor, Funil, Puxar do Perfil &amp; Instruções)</summary>
+
+                  <div class="form-group mt-12">
+                    <label for="f_customInstructions">📝 Instruções Extras para a IA</label>
+                    <textarea id="f_customInstructions" class="input" rows="2" placeholder="Ex: Use tom direto e calmo, dê um exemplo prático do dia a dia, finalize com uma palavra-chave no Direct..."></textarea>
+                  </div>
+
+                  <div class="grid-2-tight">
+                    <div class="form-group">
+                      <label>Etapa do Funil</label>
+                      <select id="f_funnelStage" class="input"></select>
+                    </div>
+                    <div class="form-group">
+                      <label>Objetivo Viral</label>
+                      <select id="f_viralGoal" class="input"></select>
+                    </div>
+                  </div>
+
+                  <div class="form-group mt-8">
+                    <label>1. Dor / Problema específico deste vídeo</label>
+                    <textarea id="f_qProblem" class="input" rows="2" placeholder="Qual problema ou situação travada esse vídeo resolve?"></textarea>
+                  </div>
+                  <div class="form-group">
+                    <label>2. Única orientação prática que a pessoa aprende</label>
+                    <textarea id="f_qLearn" class="input" rows="2" placeholder="1 passo ou critério simples aplicável hoje"></textarea>
+                  </div>
+                  <div class="form-group">
+                    <label>3. Desejo / Transformação na vida da pessoa</label>
+                    <textarea id="f_qLifeChange" class="input" rows="2" placeholder="Benefício concreto que ela conquista ao aplicar"></textarea>
+                  </div>
+
+                  <div class="sub-card mt-8 qf-box">
+                    <div class="label-between" style="margin-bottom:6px;">
+                      <span class="muted-xs" style="font-weight:700;text-transform:uppercase;letter-spacing:0.04em;">⚡ Atalhos de Tema Salvos</span>
+                      <div class="segmented-mini">
+                        <button type="button" id="qfModeCreatorBtn" class="seg-mini-btn active">Do Perfil</button>
+                        <button type="button" id="qfModeProfBtn" class="seg-mini-btn">33 Profissões</button>
+                      </div>
+                    </div>
+                    <p class="muted-xs mb-8">Clique em qualquer item abaixo para preencher o Tema automaticamente.</p>
+
+                    <div id="qfCreatorPanel">
+                      <div id="qfCreatorChips" class="chip-wrap"></div>
+                      <div class="qf-custom-bar mt-8">
+                        <select id="qfCustomType" class="input qf-custom-select" title="Tipo de item personalizado">
+                          <option value="pain">Dor</option>
+                          <option value="desire">Desejo</option>
+                          <option value="objection">Objeção</option>
+                        </select>
+                        <input type="text" id="qfCustomInput" class="input flex-1" placeholder="Adicionar atalho de dor ou desejo..." />
+                        <button type="button" id="qfAddCustomBtn" class="btn btn-primary btn-sm">+ Usar</button>
+                      </div>
+                      <button type="button" id="qfFillFromCreatorBtn" class="btn btn-secondary btn-sm btn-block mt-8">
+                        ✨ Puxar 1ª Dor do Perfil para o Roteiro
+                      </button>
+                    </div>
+
+                    <div id="qfProfPanel" class="hidden">
+                      <select id="qfProfSelect" class="input"></select>
+                      <div id="qfProfIdeas" class="chip-wrap mt-8"></div>
+                    </div>
+                  </div>
+                </details>
+              </div>
             </div>
 
-            <!-- RIGHT: UNIFIED STUDIO OUTPUT (5 SUBTABS) -->
+            <!-- RIGHT: UNIFIED STUDIO OUTPUT (6 SUBTABS LIMPAS) -->
             <div class="factory-output card">
               <div class="subtabs" id="studioOutputSubtabs">
-                <button class="subtab active" data-subtab="out-script">📝 Roteiro, Clube &amp; Teleprompter</button>
+                <button class="subtab active" data-subtab="out-script">📝 Roteiro</button>
+                <button class="subtab" data-subtab="out-club">🔍 Clube IA &amp; 🎥 Teleprompter</button>
                 <button class="subtab" data-subtab="out-cover">🎨 Capa 9:16</button>
                 <button class="subtab" data-subtab="out-caption">✍️ Legenda &amp; Edição</button>
                 <button class="subtab" data-subtab="out-carousel">🎠 Carrossel &amp; Stories</button>
                 <button class="subtab" data-subtab="out-engage">💬 Engajamento</button>
               </div>
 
-              <!-- SUBTAB 1: ROTEIRO, HUMANIZADOR, CLUBE IA & TELEPROMPTER -->
+              <!-- SUBTAB 1: ROTEIRO, HUMANIZADOR & HEADLINES -->
               <div id="out-script" class="subtab-panel active">
                 <div class="grid-2-tight">
                   <div class="form-group">
@@ -541,12 +553,14 @@
                   <button type="button" class="btn btn-secondary btn-sm copy-btn" data-copy="o_script">📋 Copiar Roteiro</button>
                   <button type="button" id="copyTeleprompterBtn" class="btn btn-secondary btn-sm">🎤 Copiar Limpo (Teleprompter)</button>
                   <button type="button" id="humanizeScriptBtn" class="btn btn-secondary btn-sm">🧹 Humanizar PT-BR (0 API)</button>
-                  <button type="button" id="sendToTeleprompterBtn" class="btn btn-secondary btn-sm">🎥 Carregar no Teleprompter</button>
-                  <button type="button" id="sendToClubBtn" class="btn btn-secondary btn-sm">🔍 Re-analisar no Clube IA</button>
+                  <button type="button" id="sendToTeleprompterBtn" class="btn btn-secondary btn-sm">🎥 Abrir Teleprompter</button>
+                  <button type="button" id="sendToClubBtn" class="btn btn-primary btn-sm">🔍 Ver Auditoria / Clube IA</button>
                 </div>
+              </div>
 
-                <!-- CLUBE IA INTEGRADO + TELEPROMPTER -->
-                <div class="grid-2 mt-16">
+              <!-- SUBTAB 2: CLUBE IA & TELEPROMPTER -->
+              <div id="out-club" class="subtab-panel">
+                <div class="grid-2">
                   <div id="clubAnalysisCard" class="sub-card" style="margin-bottom:0;">
                     <div class="label-between mb-8">
                       <h4 style="margin:0;">🔍 Clube de Análise IA (Meta ≥ 85%)</h4>
@@ -561,7 +575,7 @@
                       <div class="score-banner">
                         <div class="score-circle" id="clubScoreValue">0%</div>
                         <div>
-                          <div id="clubScoreBadge" class="badge-pill">Filtro 70%</div>
+                          <div id="clubScoreBadge" class="badge-pill">Padrão 85%</div>
                           <p id="clubVerdict" class="mt-6"></p>
                         </div>
                       </div>
@@ -634,7 +648,7 @@
                         <span>Espelhar</span>
                       </label>
                     </div>
-                    <div id="tpViewport" class="tp-viewport" style="height:220px;">
+                    <div id="tpViewport" class="tp-viewport" style="height:260px;">
                       <div class="tp-guide-line"></div>
                       <div id="tpContent" class="tp-content">Gere ou carregue um roteiro para ler no Teleprompter...</div>
                     </div>
@@ -859,7 +873,7 @@
                     </div>
                     <div class="form-group">
                       <label for="cap_keywordsInput">Termos de Busca SEO (separados por vírgula)</label>
-                      <input type="text" id="cap_keywordsInput" class="input" placeholder="Ex: reforma apartamento, projeto de interiores" />
+                      <input type="text" id="cap_keywordsInput" class="input" placeholder="Ex: termo principal, guia prático, erro comum" />
                     </div>
                   </div>
                   <div class="caption-preview-125">
@@ -905,7 +919,7 @@
                   <div class="grid-2-tight">
                     <div class="form-group">
                       <label for="car_topicInput">Tema do Carrossel</label>
-                      <input type="text" id="car_topicInput" class="input" placeholder="Ex: 5 erros ao aprovar marcenaria antes da obra..." />
+                      <input type="text" id="car_topicInput" class="input" placeholder="Ex: 5 erros comuns antes de tomar uma decisão..." />
                     </div>
                     <div class="form-group">
                       <label for="car_slideCount">Qtd. de Slides</label>
@@ -946,7 +960,7 @@
                     </div>
                     <div class="form-group">
                       <label for="st_topicInput">Assunto / Gancho de Hoje</label>
-                      <input type="text" id="st_topicInput" class="input" placeholder="Ex: Visita de obra hoje cedo ou tema do Reels..." />
+                      <input type="text" id="st_topicInput" class="input" placeholder="Ex: Bastidor real do dia ou tema do Reels..." />
                     </div>
                   </div>
                   <button type="button" id="st_generateBtn" class="btn btn-gradient btn-sm">📱 Gerar Sequência de Stories</button>
@@ -969,7 +983,7 @@
                   </div>
                   <div class="form-group">
                     <label for="eng_contextInput">Cole o post, comentário ou contexto da conversa</label>
-                    <textarea id="eng_contextInput" class="input" rows="4" placeholder="Ex: Seguidor comentou 'Achei caro demais contratar projeto antes da obra'..."></textarea>
+                    <textarea id="eng_contextInput" class="input" rows="4" placeholder="Ex: Seguidor comentou 'Achei interessante, mas na prática funciona mesmo?'..."></textarea>
                   </div>
                   <button type="button" id="eng_generateBtn" class="btn btn-gradient">✨ Gerar 3 Opções Humanizadas</button>
                   <div id="eng_resultsList" class="engage-results-list mt-12"></div>
@@ -1054,15 +1068,15 @@
                 <h3>1. Identidade &amp; Nicho</h3>
                 <div class="form-group">
                   <label>Nome do Criador / Marca</label>
-                  <input type="text" id="c_name" class="input" placeholder="Ex: Bruno Perez" required />
+                  <input type="text" id="c_name" class="input" placeholder="Ex: Seu Nome ou Marca" required />
                 </div>
                 <div class="form-group">
                   <label>@Arroba do Instagram / TikTok</label>
-                  <input type="text" id="c_handle" class="input" placeholder="Ex: @brunoperez.arq" />
+                  <input type="text" id="c_handle" class="input" placeholder="Ex: @seuperfil" />
                 </div>
                 <div class="form-group">
                   <label>Nicho / Profissão Principal</label>
-                  <input type="text" id="c_niche" class="input" placeholder="Ex: Arquitetura, Nutrição, Advocacia..." />
+                  <input type="text" id="c_niche" class="input" placeholder="Ex: Sua área de atuação principal..." />
                 </div>
                 <div class="form-group">
                   <label>Posicionamento em 1 Frase</label>
@@ -1099,7 +1113,7 @@
                 </div>
                 <div class="form-group">
                   <label>3 Maiores Dores Cotidianas (Situações reais)</label>
-                  <textarea id="c_pains" class="input" rows="3" placeholder="Ex: Reforma sem método e estoura o orçamento..."></textarea>
+                  <textarea id="c_pains" class="input" rows="3" placeholder="Ex: Começa sem método e perde tempo ou dinheiro no meio do caminho..."></textarea>
                 </div>
                 <div class="form-group">
                   <label>3 Maiores Desejos Concretos</label>
@@ -1138,7 +1152,7 @@
                 </div>
                 <div class="form-group">
                   <label>Palavra-chave nos comentários (Direct / ManyChat)</label>
-                  <input type="text" id="c_manychatKeyword" class="input" placeholder="Ex: QUERO, GUIA, VÉRTICE..." />
+                  <input type="text" id="c_manychatKeyword" class="input" placeholder="Ex: QUERO, GUIA, LISTA..." />
                 </div>
               </div>
             </form>
@@ -1174,7 +1188,7 @@
           <div id="lib-catalog" class="subtab-panel">
             <div class="card mb-16">
               <div class="inline-controls">
-                <input type="text" id="catalogSearchInput" class="input flex-1" placeholder="Buscar profissão ou ideia (ex: nutrição, advogado, estética, renda, filhos)..." />
+                <input type="text" id="catalogSearchInput" class="input flex-1" placeholder="Buscar profissão ou ideia do catálogo..." />
                 <select id="catalogCategoryFilter" class="input" style="max-width:240px;">
                   <option value="">Todas as Categorias</option>
                   <option value="Saúde e Corpo">Saúde e Corpo</option>
