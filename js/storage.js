@@ -201,7 +201,12 @@ export function mergeDriveBackupState(currentState, loadedState, activeCreatorId
       ? incomingCreator.id
       : (activeCreatorId || incomingCreator.id);
 
-    const updatedCreator = { ...incomingCreator, id: targetId };
+    const updatedCreator = {
+      ...incomingCreator,
+      id: targetId,
+      referenceDocs: Array.isArray(incomingCreator.referenceDocs) ? incomingCreator.referenceDocs : [],
+      brandBriefing: typeof incomingCreator.brandBriefing === 'string' ? incomingCreator.brandBriefing : ''
+    };
     const creators = currentState.creators.some((c) => c.id === targetId)
       ? currentState.creators.map((c) => (c.id === targetId ? updatedCreator : c))
       : [...currentState.creators, updatedCreator];
@@ -234,7 +239,17 @@ export function mergeDriveBackupState(currentState, loadedState, activeCreatorId
     });
   }
 
-  return mergeDefaults(loadedState);
+  const merged = mergeDefaults(loadedState);
+  const localActive = (currentState?.creators || []).find((c) => c.id === (activeCreatorId || currentState?.activeCreatorId));
+  const localWasEmpty = !localActive || (!localActive.niche && !localActive.brandBriefing && !(localActive.referenceDocs?.length));
+  if (localWasEmpty && merged.creators.length > 1) {
+    const richest = merged.creators.find((c) => (c.referenceDocs?.length || 0) > 0 || Boolean((c.brandBriefing || '').trim()))
+      || merged.creators.find((c) => Boolean((c.niche || '').trim()));
+    if (richest) {
+      merged.activeCreatorId = richest.id;
+    }
+  }
+  return merged;
 }
 
 const CREATOR_FIELD_MAP = { pain: 'pains', desire: 'desires', objection: 'objections' };

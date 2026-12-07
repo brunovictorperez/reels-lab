@@ -1,19 +1,19 @@
-const CACHE_NAME = 'reels-lab-v19';
+const CACHE_NAME = 'reels-lab-v20';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css',
+  './styles.css?v=20',
   './manifest.json',
   './favicon-32.png',
   './apple-touch-icon.png',
   './icon-192.png',
   './icon-512.png',
-  './js/data-professions.js',
-  './js/storage.js',
-  './js/ig-agent.js',
-  './js/gemini.js',
-  './js/cover-studio.js',
-  './js/app.js'
+  './js/data-professions.js?v=20',
+  './js/storage.js?v=20',
+  './js/ig-agent.js?v=20',
+  './js/gemini.js?v=20',
+  './js/cover-studio.js?v=20',
+  './js/app.js?v=20'
 ];
 
 self.addEventListener('install', (event) => {
@@ -39,7 +39,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== location.origin) return;
 
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, { cache: 'no-cache' })
       .then((res) => {
         if (res && res.status === 200) {
           const clone = res.clone();

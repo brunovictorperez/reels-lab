@@ -275,6 +275,8 @@ function listProfilesFromDrive_(root) {
       brandColor: bundle.creator.brandColor || '#8B5CF6',
       seriesCount: Array.isArray(bundle.series) ? bundle.series.length : 0,
       episodesCount: Array.isArray(bundle.episodes) ? bundle.episodes.length : 0,
+      docsCount: Array.isArray(bundle.creator.referenceDocs) ? bundle.creator.referenceDocs.length : 0,
+      hasBriefing: Boolean(bundle.creator.brandBriefing && String(bundle.creator.brandBriefing).trim()),
       updatedAt: bundle.savedAt || (f.getLastUpdated() ? f.getLastUpdated().toISOString() : ''),
       source: 'profile_file'
     };
@@ -298,6 +300,8 @@ function listProfilesFromDrive_(root) {
           brandColor: c.brandColor || '#8B5CF6',
           seriesCount: sCount,
           episodesCount: eCount,
+          docsCount: Array.isArray(c.referenceDocs) ? c.referenceDocs.length : 0,
+          hasBriefing: Boolean(c.brandBriefing && String(c.brandBriefing).trim()),
           updatedAt: c.driveLastSync || dbUpdated,
           source: 'backup_db'
         };
@@ -847,6 +851,7 @@ function doPost(e) {
       var state = incomingState;
 
       // 2. Organiza pastas legíveis por Criador -> Série -> Episódios (.txt + .png)
+      var exportedDocsCount = 0;
       if (payload.exportReadableFiles !== false && Array.isArray(state.creators)) {
         var creatorsMap = {};
         state.creators.forEach(function (c) { creatorsMap[c.id] = c; });
@@ -938,6 +943,7 @@ function doPost(e) {
             } else {
               docsFolder.createFile(briefingName, briefingContent, MimeType.PLAIN_TEXT);
             }
+            exportedDocsCount++;
           }
 
           docsList.forEach(function (doc, idx) {
@@ -958,6 +964,7 @@ function doPost(e) {
             } else {
               docsFolder.createFile(safeDocName, docBody, MimeType.PLAIN_TEXT);
             }
+            exportedDocsCount++;
           });
         });
       }
@@ -966,6 +973,7 @@ function doPost(e) {
         ok: true,
         version: 'v14',
         savedProfiles: savedProfilesCount,
+        exportedDocs: exportedDocsCount,
         syncedAt: new Date().toISOString(),
         folderName: root.getName(),
         folderUrl: root.getUrl()

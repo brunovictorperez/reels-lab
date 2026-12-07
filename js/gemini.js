@@ -3,8 +3,8 @@
  * Combina as regras do "Meu Modelo de Reels" (Leislin) + "Código Viral" + "DNA do Criador".
  */
 
-import { SERIES_MODELS, VIRAL_CODE } from './data-professions.js';
-import { humanizeTextPtBr, stripScriptForTeleprompter } from './ig-agent.js';
+import { SERIES_MODELS, VIRAL_CODE } from './data-professions.js?v=20';
+import { humanizeTextPtBr, stripScriptForTeleprompter } from './ig-agent.js?v=20';
 
 const BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 
@@ -3461,10 +3461,10 @@ export async function extractTextFromUploadedFile(file, { apiKey = '', modelName
   let extractedText = '';
   let method = 'texto';
 
-  if (ext === 'txt' || ext === 'md' || ext === 'markdown' || ext === 'csv' || ext === 'json') {
+  if (ext === 'txt' || ext === 'md' || ext === 'markdown' || ext === 'csv' || ext === 'json' || mimeType.startsWith('text/') || mimeType.includes('markdown')) {
     extractedText = await file.text();
     method = 'texto_local';
-  } else if (ext === 'pdf' || mimeType === 'application/pdf') {
+  } else if (ext === 'pdf' || /pdf/i.test(mimeType)) {
     const buffer = await file.arrayBuffer();
     if (typeof onStatus === 'function') onStatus(`Lendo PDF "${name}"...`);
     const pdfjsLib = await ensurePdfJsLoaded();

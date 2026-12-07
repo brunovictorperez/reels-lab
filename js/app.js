@@ -1,4 +1,4 @@
-import { SERIES_MODELS, VIRAL_CODE, PROFESSIONS, EXTRA_1_FAQ } from './data-professions.js';
+import { SERIES_MODELS, VIRAL_CODE, PROFESSIONS, EXTRA_1_FAQ } from './data-professions.js?v=20';
 import {
   uid,
   loadState,
@@ -17,7 +17,7 @@ import {
   parseCreatorFieldItems,
   addCreatorFieldItem,
   removeCreatorFieldItem
-} from './storage.js';
+} from './storage.js?v=20';
 import {
   resolveSelectedModel,
   formatModelDisplayName,
@@ -52,7 +52,7 @@ import {
   searchXTopicTrends,
   extractTextFromUploadedFile,
   synthesizeBrandBriefing
-} from './gemini.js';
+} from './gemini.js?v=20';
 import {
   HOOK_FORMULAS,
   scoreHookPtBr,
@@ -62,7 +62,7 @@ import {
   stripScriptForTeleprompter,
   lintCaptionPtBr,
   renderCarouselSlideCanvas
-} from './ig-agent.js';
+} from './ig-agent.js?v=20';
 import {
   COVER_TEMPLATES,
   COVER_FONTS,
@@ -71,7 +71,7 @@ import {
   renderCleanCoverExport,
   saveCoverImage,
   triggerBlobDownload
-} from './cover-studio.js';
+} from './cover-studio.js?v=20';
 
 let state = null;
 let currentEditingEpisodeId = null;
@@ -732,7 +732,7 @@ function wireModals() {
   });
 
   document.getElementById('syncDriveNowBtn').addEventListener('click', async () => {
-    const active = getActiveCreator();
+    const active = syncFormToActiveCreator() || getActiveCreator();
     const url = document.getElementById('m_driveUrl').value.trim();
     const onlyActive = document.getElementById('m_driveOnlyActiveCreator').checked;
     if (active) {
@@ -759,12 +759,11 @@ function wireModals() {
       await persist();
       updateStatusIndicators();
       loadAndRenderDriveProfiles({ silent: true });
-      showToast(
-        onlyActive
-          ? `Perfil "${active?.name}" salvo no Google Drive (sincronização bidirecional ativa)!`
-          : 'Salvo na pasta "Reels Lab - Studio" do Google Drive!',
-        'ok'
-      );
+      const defaultMsg = onlyActive
+        ? `Perfil "${active?.name}" salvo no Google Drive (sincronização bidirecional ativa)!`
+        : 'Salvo na pasta "Reels Lab - Studio" do Google Drive!';
+      const msg = formatDriveSyncFeedback(res, active, defaultMsg);
+      showToast(msg.text, msg.type);
     } catch (err) {
       showToast(err.message, 'err');
     } finally {
@@ -799,7 +798,17 @@ function wireModals() {
         applyTheme(state.settings?.theme || 'light');
         await persist();
         refreshAllUI();
-        showToast('Dados carregados do Google Drive!', 'ok');
+        const firstEp = getCreatorEpisodes()[0];
+        if (firstEp) loadEpisodeIntoFactory(firstEp);
+        else clearFactoryFields();
+        const docsCount = updatedActive?.referenceDocs?.length || 0;
+        const hasBriefing = Boolean((updatedActive?.brandBriefing || '').trim());
+        const extra = [
+          `Perfil: ${updatedActive?.name || 'Criador'}`,
+          docsCount ? `${docsCount} doc(s)` : '',
+          hasBriefing ? 'Diretriz ativa' : ''
+        ].filter(Boolean).join(' • ');
+        showToast(`Dados carregados do Drive! (${extra})`, 'ok');
       }
     } catch (err) {
       showToast(err.message, 'err');
@@ -1103,7 +1112,7 @@ function renderDriveProfilesList() {
             <span class="badge-pill">${existsLocal ? '✓ No App e no Drive' : '☁️ Somente no Drive'}</span>
           </div>
           <div class="muted-xs">
-            ${escapeHtml(prof.niche || 'Sem nicho')} • ${Number(prof.seriesCount || 0)} série(s) • ${Number(prof.episodesCount || 0)} roteiro(s) • 🕒 ${escapeHtml(updatedText)}
+            ${escapeHtml(prof.niche || 'Sem nicho')} • ${Number(prof.seriesCount || 0)} série(s) • ${Number(prof.episodesCount || 0)} roteiro(s)${Number(prof.docsCount || 0) ? ` • 📄 ${Number(prof.docsCount)} doc(s)` : ''}${prof.hasBriefing ? ' • 🧭 Diretriz' : ''} • 🕒 ${escapeHtml(updatedText)}
           </div>
         </div>
         <div class="drive-profile-actions">
@@ -1136,7 +1145,11 @@ function renderDriveProfilesList() {
         if (firstEp) loadEpisodeIntoFactory(firstEp);
         else clearFactoryFields();
         renderDriveProfilesList();
-        showToast(`Perfil "${res.profile.creator?.name}" resgatado do Google Drive para o App!`, 'ok');
+        const cur = getActiveCreator();
+        const docsCount = cur?.referenceDocs?.length || 0;
+        const hasBriefing = Boolean((cur?.brandBriefing || '').trim());
+        const detail = [docsCount ? `${docsCount} doc(s)` : '', hasBriefing ? 'Diretriz ativa' : ''].filter(Boolean).join(' • ');
+        showToast(`Perfil "${res.profile.creator?.name}" resgatado do Drive!${detail ? ` (${detail})` : ''}`, 'ok');
       } catch (err) {
         showToast(err.message, 'err');
       }
@@ -1251,10 +1264,11 @@ function wireCreatorTab() {
           await persist();
           updateStatusIndicators();
         }
-        showToast(`DNA de "${active.name}" salvo no App e sincronizado no Google Drive!`, 'ok');
+        const msg = formatDriveSyncFeedback(res, active, `DNA de "${active.name}" salvo no App e sincronizado no Google Drive!`);
+        showToast(msg.text, msg.type);
         return;
-      } catch {
-        showToast('DNA salvo na memória do aparelho! (Não foi possível enviar ao Drive agora.)', 'ok');
+      } catch (err) {
+        showToast(`DNA salvo no aparelho, mas falhou ao enviar ao Drive: ${err.message}`, 'err');
         return;
       }
     }
@@ -1338,9 +1352,13 @@ function wireCreatorTab() {
   });
 
   // Upload de Documentos de Marca (PDF, TXT, MD) + Síntese Primal Branding
+  // Nota: #c_docUploadBtn é um <label for="c_docUploadInput"> nativo para funcionar sem bloqueio no PC e Mobile
   const docUploadInput = document.getElementById('c_docUploadInput');
-  document.getElementById('c_docUploadBtn')?.addEventListener('click', () => {
-    docUploadInput?.click();
+  document.getElementById('c_docUploadBtn')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      docUploadInput?.click();
+    }
   });
 
   docUploadInput?.addEventListener('change', async (e) => {
@@ -1387,7 +1405,24 @@ function wireCreatorTab() {
 
       await persist();
       renderCreatorDocsList();
-      showToast(`${files.length} documento(s) anexado(s) ao perfil "${creator.name}"! Salve ou sincronize com o Drive.`, 'ok');
+
+      const webhook = getEffectiveDriveWebhook(state, creator);
+      if (webhook) {
+        try {
+          const payloadState = buildFilteredDriveState(state, creator.id, creator.driveOnlyActive !== false);
+          const driveRes = await syncToGoogleDrive(payloadState, webhook, { mergeProfiles: true });
+          creator.driveLastSync = driveRes.syncedAt || new Date().toISOString();
+          creator.driveFolderUrl = driveRes.folderUrl || creator.driveFolderUrl || '';
+          await persist();
+          updateStatusIndicators();
+          const msg = formatDriveSyncFeedback(driveRes, creator, `${files.length} documento(s) anexado(s) e sincronizado(s) com o Drive!`);
+          showToast(msg.text, msg.type);
+        } catch (driveErr) {
+          showToast(`${files.length} documento(s) anexado(s) no aparelho, mas falhou ao enviar ao Drive: ${driveErr.message}`, 'err');
+        }
+      } else {
+        showToast(`${files.length} documento(s) anexado(s) ao perfil "${creator.name}"! Salve no Drive se quiser usar em outro aparelho.`, 'ok');
+      }
     } catch (err) {
       showToast(err.message, 'err');
     } finally {
@@ -1418,6 +1453,23 @@ function wireCreatorTab() {
       showToast(err.message, 'err');
     }
   });
+}
+
+function formatDriveSyncFeedback(res, activeCreator, fallbackOkMsg) {
+  const hasBrandAssets = Boolean((activeCreator?.brandBriefing || '').trim()) || (activeCreator?.referenceDocs?.length || 0) > 0;
+  if (hasBrandAssets && res?.version !== 'v14') {
+    return {
+      type: 'err',
+      text: 'Dados salvos no JSON do Drive, mas seu Google Apps Script ainda está na versão antiga. Atualize para v14 e publique "Nova versão" para criar a pasta _documentos/!'
+    };
+  }
+  if (res?.version === 'v14' && Number(res?.exportedDocs || 0) > 0) {
+    return {
+      type: 'ok',
+      text: `Salvo no Google Drive! (${res.exportedDocs} arquivo(s) gravado(s) na pasta _documentos/ do perfil)`
+    };
+  }
+  return { type: 'ok', text: fallbackOkMsg };
 }
 
 function renderCreatorDocsList() {

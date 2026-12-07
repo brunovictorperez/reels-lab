@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Instrument+Serif:ital@0;1&family=Inter:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,700&family=Montserrat:ital,wght@0,400;0,700;0,800;0,900;1,700&family=Oswald:wght@600;700&family=Playfair+Display:ital,wght@0,400;0,700;0,800;1,400;1,700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles.css?v=20" />
 </head>
 <body>
   <!-- Subtle Apple Glassmorphic Ambient Light -->
@@ -1170,13 +1170,15 @@
                   <p class="muted-sm">Suba manuais da sua marca (ex.: <strong>Primal Branding</strong>, posicionamento ou guia editorial). O app extrai o conteúdo e cria uma diretriz compacta usada em todos os roteiros, Radar (sua bolha) e salva na pasta <code>_documentos/</code> do perfil no Google Drive.</p>
                 </div>
                 <div class="inline-controls">
-                  <input type="file" id="c_docUploadInput" accept=".pdf,.txt,.md,.markdown" multiple class="hidden" />
-                  <button type="button" id="c_docUploadBtn" class="btn btn-secondary btn-sm">📎 Anexar PDF / TXT / MD</button>
+                  <input type="file" id="c_docUploadInput" accept=".pdf,application/pdf,.txt,text/plain,.md,.markdown" multiple class="sr-only-file" />
+                  <label for="c_docUploadInput" id="c_docUploadBtn" class="btn btn-secondary btn-sm" role="button" tabindex="0">📎 Anexar PDF / TXT / MD</label>
                   <button type="button" id="c_synthesizeDocsBtn" class="btn btn-gradient btn-sm">✨ Sintetizar Diretriz</button>
                 </div>
               </div>
 
-              <div id="c_docsList" class="docs-list mt-12"></div>
+              <div id="c_docsList" class="docs-list mt-12">
+                <div class="muted-xs">Nenhum arquivo anexado ainda (suporta .pdf, .txt e .md).</div>
+              </div>
 
               <div class="form-group mt-12" style="margin-bottom:0;">
                 <label for="c_brandBriefing">Diretriz Estratégica da Marca (enviada automaticamente em todas as gerações)</label>
@@ -1457,6 +1459,6 @@
 
   <div id="toastContainer" class="toast-container"></div>
 
-  <script type="module" src="./js/app.js"></script>
+  <script type="module" src="./js/app.js?v=20"></script>
 </body>
 </html>
